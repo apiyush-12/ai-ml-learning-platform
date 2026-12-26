@@ -79,6 +79,7 @@ const MODULE_INTRO: Record<string, string> = {
   "ML-10": "Choosing hyperparameters and models: grid, random and Bayesian search.",
   "ML-11": "Forecasting over time and recommending items to users.",
   "ML-12": "Shipping ML: APIs, Docker, experiment tracking, drift and monitoring.",
+  "ML-13": "Learning from rewards, classically: policy gradients, actor-critic, DQN, TD learning and exploration.",
   "AI-0": "What AI is, classical search, and where ML, deep learning and GenAI fit.",
   "AI-1": "Neurons, activations, backpropagation and optimizers — the deep learning base.",
   "AI-2": "CNNs for images and RNN/LSTM for sequences, before transformers took over.",
@@ -402,7 +403,7 @@ function Dashboard({ done, go, onTutor }: { done: Set<string>; go: (r: Route) =>
       <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
         <div>
           <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent)]">
-            {ALL_CONCEPTS.length} atomic subtopics · 2 tracks · 25 sections
+            {ALL_CONCEPTS.length} atomic subtopics · 2 tracks · {MODULES.length} sections
           </p>
           <h1 className="font-display text-[42px] sm:text-6xl font-semibold leading-[1.05] mt-3">
             Every AI &amp; ML concept, one visual at a time.

@@ -555,6 +555,7 @@ import { VIZ20 } from "./viz20";
 import { VIZ21 } from "./viz21";
 import { VIZ22 } from "./viz22";
 import { VIZ23 } from "./viz23";
+import { VIZ24 } from "./viz24";
 export const VIZ: Record<string, () => React.ReactElement> = {
   "ml-linear-regression": LinearRegressionViz,
   "ml-gradient-descent": GradientDescentViz,
@@ -588,4 +589,5 @@ export const VIZ: Record<string, () => React.ReactElement> = {
   ...VIZ21,
   ...VIZ22,
   ...VIZ23,
+  ...VIZ24,
 };
