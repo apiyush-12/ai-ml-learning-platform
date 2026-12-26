@@ -262,14 +262,12 @@ export function NeuralPlayground({ goHash }: { goHash: (h: string) => void }) {
         <span aria-hidden>/</span><span aria-current="page" className="px-1 font-medium">How a Neural Network Learns</span>
       </nav>
       <header className="mt-4 max-w-[840px]">
-        <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent-ai)]">Interactive playground · trains live in your browser</p>
-        <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.08] mt-2">How a Neural Network Learns</h1>
-        <p className="text-[var(--dim)] leading-relaxed mt-3">
-          Shape the network, engineer features, press play — and watch backpropagation bend the decision
-          boundary until the classes separate. Inspired by{" "}
+        <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.08]">How a Neural Network Learns</h1>
+        <p className="text-sm text-[var(--dim)] mt-2">
+          Inspired by{" "}
           <a href="https://playground.tensorflow.org" target="_blank" rel="noreferrer" className="underline underline-offset-2 font-medium text-[var(--accent-ai)]">
             TensorFlow Playground ↗
-          </a>{" "}— this implementation is original, a tiny MLP trained in TypeScript on this page.
+          </a>
         </p>
       </header>
 

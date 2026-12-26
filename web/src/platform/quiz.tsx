@@ -356,13 +356,9 @@ export function QuizPage({ sessionToken, track, goHash, initialSection }: { sess
 
       <header className="mt-4 rounded-3xl bg-[var(--stage)] text-[var(--stage-text)] p-6 sm:p-8 shadow-xl">
         <p className="font-mono2 text-xs uppercase tracking-[0.18em]" style={{ color: track === "ML" ? "#2dd4bf" : "#a79bff" }}>
-          {track} track · dedicated quiz page
+          {track} track
         </p>
         <h1 className="font-display text-4xl sm:text-5xl font-semibold mt-2">{track} Quiz</h1>
-        <p className="text-white/70 leading-relaxed mt-2 max-w-[560px]">
-          Questions only from the {TRACK_LABEL[track]} interactive topics you've been learning — instant
-          feedback, explanation after every answer, and a review of anything you miss.
-        </p>
         <div className="flex flex-wrap gap-x-6 gap-y-1 mt-4 font-mono2 text-sm">
           <span><strong>{bank.length}</strong> <span className="text-white/60">questions in bank</span></span>
           {best && <span>best score <strong style={{ color: "#f2c14e" }}>{best.best}/{best.total}</strong></span>}
@@ -373,15 +369,11 @@ export function QuizPage({ sessionToken, track, goHash, initialSection }: { sess
         <div className="mt-6 space-y-4">
           <button type="button" onClick={() => start(bank, `Mixed ${track} quiz`, 10)}
             className="topic-card w-full text-left rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
-            <span className="font-mono2 text-xs uppercase tracking-[0.16em]" style={{ color: accent }}>Mode 1</span>
-            <span className="font-display text-2xl font-semibold block mt-1">Mixed {track} quiz — 10 questions</span>
-            <span className="text-[var(--dim)] block mt-1">A shuffled mix across all interactive {track} subtopics. Best for revision and interview prep.</span>
-            <span className="font-medium block mt-3" style={{ color: accent }}>Start mixed quiz →</span>
+            <span className="font-display text-2xl font-semibold block">Mixed quiz — 10 questions</span>
+            <span className="font-medium block mt-3" style={{ color: accent }}>Start →</span>
           </button>
           <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
-            <p className="font-mono2 text-xs uppercase tracking-[0.16em]" style={{ color: accent }}>Mode 2</p>
-            <h2 className="font-display text-2xl font-semibold mt-1">Section quiz</h2>
-            <p className="text-[var(--dim)] mt-1">Quiz yourself on one section's subtopics at a time.</p>
+            <h2 className="font-display text-2xl font-semibold">Section quiz</h2>
             <div className="grid sm:grid-cols-2 gap-3 mt-4">
               {sections.map((m) => {
                 const qs = bank.filter((q) => q.moduleId === m.id);
@@ -399,7 +391,7 @@ export function QuizPage({ sessionToken, track, goHash, initialSection }: { sess
           </section>
           <button type="button" onClick={() => goHash(track === "ML" ? "#/quiz/ai" : "#/quiz/ml")}
             className="w-full px-5 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] font-medium min-h-[52px]">
-            Switch to the {track === "ML" ? "AI" : "ML"} Quiz page →
+            {track === "ML" ? "AI" : "ML"} Quiz →
           </button>
         </div>
       )}
@@ -422,7 +414,7 @@ export function QuizPage({ sessionToken, track, goHash, initialSection }: { sess
               return (
                 <button key={i} type="button" aria-pressed={picked === i} disabled={picked !== null}
                   onClick={() => { setPicked(i); recordAnswer.mutate({ topicId: current.topicId, track, correct: i === current.answer }); }}
-                  className="w-full text-left px-4 py-3.5 rounded-2xl border min-h-[52px] card-hover disabled:cursor-default"
+                  className="w-full text-left px-4 py-3.5 rounded-2xl border min-h-[52px] card-hover"
                   style={{
                     borderColor: state === "correct" ? "#177245" : state === "wrong" ? "#b42318" : "var(--border)",
                     background: state === "correct" ? "rgba(23,114,69,0.1)" : state === "wrong" ? "rgba(180,35,24,0.08)" : "var(--bg)",
@@ -439,7 +431,7 @@ export function QuizPage({ sessionToken, track, goHash, initialSection }: { sess
               <strong>{picked === current.answer ? "Correct. " : "Not quite. "}</strong>{current.why}
               <button type="button" className="block mt-2 underline underline-offset-2 font-medium min-h-[36px]"
                 onClick={() => goHash(`#/topic/${current.topicId}`)}>
-                Revisit the {current.topicTitle} topic page →
+                Open {current.topicTitle} →
               </button>
             </div>
           )}
@@ -457,25 +449,25 @@ export function QuizPage({ sessionToken, track, goHash, initialSection }: { sess
             <p className="font-mono2 text-xs uppercase tracking-[0.18em]" style={{ color: accent }}>{modeLabel} · complete</p>
             <p className="font-display text-6xl font-semibold mt-3">{score}<span className="text-[var(--dim)] text-4xl"> / {questions.length}</span></p>
             <p className="text-[var(--dim)] mt-2">
-              {score === questions.length ? "Perfect score — interview-ready on this set."
-                : score >= questions.length * 0.7 ? "Strong. Review the misses below and you're set."
-                : "Good start — revisit the missed topics below, then retry."}
+              {score === questions.length ? "Perfect score."
+                : score >= questions.length * 0.7 ? "Strong."
+                : "Keep going."}
             </p>
             {best && <p className="font-mono2 text-sm mt-3">Best {track} score so far: {Math.max(best.best, score)}/{best.total}</p>}
             <div className="flex flex-wrap justify-center gap-3 mt-6">
               <button type="button" onClick={() => start(questions, modeLabel)}
                 className="px-6 py-3.5 rounded-full text-white font-semibold min-h-[52px] card-hover" style={{ background: accent }}>
-                Retry this quiz
+                Retry
               </button>
               <button type="button" onClick={() => setMode("choose")}
                 className="px-6 py-3.5 rounded-full border border-[var(--border)] font-medium min-h-[52px]">
-                Choose another quiz
+                Another quiz
               </button>
             </div>
           </div>
           {answers.some((a) => a.picked !== a.q.answer) && (
             <div className="mt-5 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
-              <h2 className="font-display text-2xl font-semibold">Review your misses</h2>
+              <h2 className="font-display text-2xl font-semibold">Misses</h2>
               <div className="space-y-5 mt-4">
                 {answers.filter((a) => a.picked !== a.q.answer).map((a, i) => (
                   <div key={i} className="border-l-[3px] pl-4" style={{ borderColor: "#b42318" }}>

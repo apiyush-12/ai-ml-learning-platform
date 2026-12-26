@@ -8,8 +8,8 @@
 // otherwise localStorage namespaced by the signed-in email).
 import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
-import { ALL_CONCEPTS, CONCEPT_BY_ID, MODULES, type TrackId } from "./data/concepts";
-import { BUILT_IDS, CONTENT } from "./data/content";
+import { ALL_CONCEPTS, MODULES, type TrackId } from "./data/concepts";
+import { BUILT_IDS } from "./data/content";
 import { EXPLORERS } from "./how";
 import { questionBank } from "./quiz";
 
@@ -30,8 +30,7 @@ function LandingVisual() {
   return (
     <div role="img" aria-label="Animated illustration: a sentence splitting into tokens, embedding as points, and attending to each other"
       className="rounded-3xl bg-[var(--stage)] text-[var(--stage-text)] p-5 sm:p-6 overflow-hidden shadow-xl">
-      <p className="font-mono2 text-[11px] uppercase tracking-[0.18em] text-white/50">Watch a concept move</p>
-      <div className="flex flex-wrap gap-1.5 mt-4">
+      <div className="flex flex-wrap gap-1.5">
         {tokens.map((t, i) => (
           <span key={t} className="token-chip font-mono2 text-sm px-2.5 py-1.5 rounded-lg border"
             style={{ animationDelay: `${i * 0.45}s`, borderColor: CHIP_COLORS[i], color: CHIP_COLORS[i] }}>
@@ -91,20 +90,12 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
         <h3 className="font-display text-3xl font-semibold mt-1.5">
           {t === "ML" ? "Machine Learning" : "Artificial Intelligence"}
         </h3>
-        <p className="text-[var(--dim)] leading-relaxed mt-2">
-          {t === "ML"
-            ? "Data, maths, regression, classification, trees, ensembles, clustering, forecasting, RL and production — models that learn patterns from data."
-            : "Neural networks, tokens, embeddings, attention, transformers, LLMs, RAG, agents, diffusion and responsible AI — the modern stack, piece by piece."}
-        </p>
         <div className="flex flex-wrap gap-x-5 gap-y-1 mt-4 font-mono2 text-sm">
           <span><strong>{concepts.length}</strong> <span className="text-[var(--dim)]">concepts</span></span>
           <span><strong>{live}</strong> <span className="text-[var(--dim)]">interactive now</span></span>
           <span><strong>{mods.length}</strong> <span className="text-[var(--dim)]">sections</span></span>
           <span><strong>{t === "ML" ? ML_QUIZ : AI_QUIZ}</strong> <span className="text-[var(--dim)]">quiz questions</span></span>
         </div>
-        <p className="text-sm text-[var(--dim)] mt-4 leading-relaxed">
-          {mods.slice(0, 4).map((m) => m.title).join(" · ")} · …
-        </p>
       </article>
     );
   };
@@ -113,17 +104,12 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
     <div>
       <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
         <div>
-          <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent)]">
-            Concept Atlas · AI &amp; ML, visualized
-          </p>
-          <h1 className="font-display text-[42px] sm:text-6xl font-semibold leading-[1.05] mt-3">
+          <h1 className="font-display text-[42px] sm:text-6xl font-semibold leading-[1.05]">
             Every AI &amp; ML concept, one visual at a time.
           </h1>
           <p className="text-lg text-[var(--dim)] leading-relaxed mt-4 max-w-[540px]">
-            {BUILT_IDS.size} interactive subtopics today, within a frozen {ALL_CONCEPTS.length}-concept map
-            across two structured tracks — each interactive page with a playable visualization, a
-            step-by-step dry run with real numbers, the math, Python, interview Q&amp;A and a quiz. Sign in and your progress, quiz scores, tutor history and weak topics are
-            tracked for <strong className="text-[var(--text)]">you</strong>, separately from every other learner.
+            {BUILT_IDS.size} interactive topics across {ALL_CONCEPTS.length} concepts — visualizations,
+            dry runs, math, code, and quizzes.
           </p>
           <div className="flex flex-wrap gap-3 mt-7">
             <button type="button" onClick={onSignup}
@@ -142,11 +128,6 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
               </button>
             )}
           </div>
-          <p className="text-sm text-[var(--dim)] mt-4 max-w-[520px]">
-            {guestMode
-              ? "Guest mode is on: explore everything now — progress is saved in this browser. Real Google sign-in activates once AUTH_SECRET, AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set."
-              : "Sign in with Google — no password to create or remember. Your progress, quiz scores, tutor history and weak topics are tracked per user."}
-          </p>
         </div>
         <LandingVisual />
       </div>
@@ -154,22 +135,16 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
       <section aria-label="Platform statistics"
         className="mt-12 rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-4 py-6 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-y-6">
         <Stat value={`${BUILT_IDS.size}/${ALL_CONCEPTS.length}`} label="interactive concepts" />
-        <Stat value={`${ML_QUIZ + AI_QUIZ}`} label={`quiz questions (${ML_QUIZ} ML + ${AI_QUIZ} AI)`} />
-        <Stat value={`${EXPLORERS.length + 1}`} label="How Things Work explorers" />
-        <Stat value={`${MODULES.length}`} label="sections, prerequisite order" />
+        <Stat value={`${ML_QUIZ + AI_QUIZ}`} label="quiz questions" />
+        <Stat value={`${EXPLORERS.length + 1}`} label="explorers" />
+        <Stat value={`${MODULES.length}`} label="sections" />
       </section>
 
-      <h2 className="font-display text-3xl font-semibold mt-14">Two tracks, kept separate</h2>
-      <p className="text-[var(--dim)] mt-1">Dashboard → Track → Section → Subtopic. One screen at a time, never one long scroll of everything.</p>
+      <h2 className="font-display text-3xl font-semibold mt-14">Tracks</h2>
       <div className="grid md:grid-cols-2 gap-5 mt-6">{trackCard("ML")}{trackCard("AI")}</div>
 
       <section className="mt-14">
-        <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent-ai)]">Dynamic architecture diagrams</p>
-        <h2 className="font-display text-3xl font-semibold mt-1.5">How Things Work, in layered 3D</h2>
-        <p className="text-[var(--dim)] mt-1 max-w-[640px]">
-          Whole systems — training pipelines, gradient boosting, recommenders, transformers, diffusion,
-          LLM serving — as explorable layers. Zoom, rotate, explode the stack, click any layer.
-        </p>
+        <h2 className="font-display text-3xl font-semibold">How Things Work</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
           {EXPLORERS.filter((e) => ["ml-lifecycle", "transformer", "rag"].includes(e.id)).map((e) => (
             <article key={e.id} className="topic-card rounded-3xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden shadow-sm">
@@ -186,7 +161,6 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
               </div>
               <div className="p-5">
                 <h3 className="font-display text-[21px] font-semibold leading-snug">{e.title}</h3>
-                <p className="text-sm text-[var(--dim)] leading-snug mt-1.5">{e.tagline}</p>
               </div>
             </article>
           ))}
@@ -195,28 +169,17 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
 
       <section className="mt-14 grid md:grid-cols-2 gap-5">
         <article className="rounded-3xl bg-[var(--stage)] text-[var(--stage-text)] p-6 sm:p-8 shadow-xl">
-          <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[#f2c14e]">✦ Interactive AI tutor</p>
-          <h2 className="font-display text-3xl font-semibold mt-2">Stuck? Ask the tutor.</h2>
-          <p className="text-white/70 leading-relaxed mt-2">
-            The tutor knows which track, section and subtopic you're on, answers only from this
-            platform's course content, links the exact topic pages, and remembers your doubts —
-            per learner, in your own history.
-          </p>
+          <h2 className="font-display text-3xl font-semibold">✦ AI Tutor</h2>
+          <p className="text-white/70 leading-relaxed mt-2">Ask doubts from any topic.</p>
         </article>
         <article className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 shadow-sm">
-          <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent)]">Quizzes + weak-topic tracking</p>
-          <h2 className="font-display text-3xl font-semibold mt-2">Know exactly what to revise.</h2>
-          <p className="text-[var(--dim)] leading-relaxed mt-2">
-            {ML_QUIZ} ML and {AI_QUIZ} AI questions, mixed or section by section. Miss a question or
-            ask the tutor twice about a topic and it lands on your personal weak-topics list,
-            with the reason and a one-tap revision path.
-          </p>
+          <h2 className="font-display text-3xl font-semibold">Quizzes</h2>
+          <p className="text-[var(--dim)] leading-relaxed mt-2">{ML_QUIZ} ML · {AI_QUIZ} AI questions.</p>
         </article>
       </section>
 
       <section className="mt-14">
-        <h2 className="font-display text-3xl font-semibold">Start with one subtopic</h2>
-        <p className="text-[var(--dim)] mt-1">Tap a topic — you'll sign in first, then land straight on its page.</p>
+        <h2 className="font-display text-3xl font-semibold">Sample topics</h2>
         <div className="flex flex-wrap gap-2.5 mt-5">
           {samples.map((c) => (
             <button key={c.id} type="button" onClick={() => onSampleTopic(c.id)}
@@ -227,19 +190,10 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
             </button>
           ))}
         </div>
-        {samples[0] && CONTENT[samples[0].id] && (
-          <p className="text-sm text-[var(--dim)] mt-4">
-            e.g. <strong className="text-[var(--text)]">{CONCEPT_BY_ID.get(samples[0].id)?.title}</strong> — {CONTENT[samples[0].id]?.tagline}
-          </p>
-        )}
       </section>
 
       <section className="mt-14 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 shadow-sm text-center">
-        <h2 className="font-display text-3xl font-semibold">Your learning, tracked per learner.</h2>
-        <p className="text-[var(--dim)] leading-relaxed mt-2 max-w-[560px] mx-auto">
-          Progress %, quiz bests, tutor history and weak topics are stored separately for every
-          account — switch users anytime from the dashboard header.
-        </p>
+        <h2 className="font-display text-3xl font-semibold">Start learning</h2>
         <div className="flex flex-wrap justify-center gap-3 mt-6">
           <button type="button" onClick={onSignup}
             className="px-7 py-4 rounded-full bg-[var(--stage)] text-white font-semibold min-h-[56px] card-hover">
@@ -258,7 +212,7 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
 
 /* ---------------- login / signup ---------------- */
 
-export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = false, googleConfigured = false, emailConfigured = false, mongoConfigured = false, missingAuthEnv = [], onGuest }: {
+export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = false, googleConfigured = false, emailConfigured = false, missingAuthEnv = [], onGuest }: {
   mode: "login" | "signup";
   callbackUrl?: string;
   onMode: (m: "login" | "signup") => void;
@@ -309,7 +263,7 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
   return (
     <div className="max-w-[460px] mx-auto">
       <button type="button" onClick={onBack} className="text-sm font-medium text-[var(--dim)] underline underline-offset-4 min-h-[40px]">
-        ← Back to landing page
+        ← Back
       </button>
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 shadow-sm mt-3"
         style={{ boxShadow: "inset 0 4px 0 var(--accent)" }}>
@@ -317,22 +271,11 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
         <h1 className="font-display text-4xl font-semibold mt-2">
           {mode === "signup" ? "Create your account" : "Welcome back"}
         </h1>
-        <p className="text-[var(--dim)] leading-relaxed mt-2">
-          {mode === "signup"
-            ? "Your own account: progress, quiz scores, tutor history and weak topics, tracked separately for you."
-            : "Log in to your account and continue exactly where you left off."}
-        </p>
 
         {guestMode && (
           <div role="status" className="mt-5 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface2)] p-4">
-            <p className="font-semibold">Google sign-in is not configured on this deployment yet.</p>
-            <p className="text-sm text-[var(--dim)] leading-relaxed mt-1">
-              It needs exactly three environment variables in Vercel — no
-              database required:{" "}
-              <span className="font-mono2 text-[13px] text-[var(--text)]">{missingAuthEnv.join(", ")}</span>.
-              Until then, explore as guest — your progress, quiz scores, tutor
-              history and weak topics are saved in this browser.
-            </p>
+            <p className="font-semibold">Sign-in not configured</p>
+            <p className="font-mono2 text-[13px] text-[var(--dim)] mt-1">{missingAuthEnv.join(", ")}</p>
             {onGuest && (
               <button type="button" onClick={onGuest}
                 className="mt-3 w-full px-5 py-3.5 rounded-full bg-[var(--stage)] text-white font-semibold min-h-[52px] card-hover">
@@ -369,7 +312,7 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
         {emailConfigured ? (<>
         <div className="flex items-center gap-3 my-6" aria-hidden>
           <span className="flex-1 h-px bg-[var(--border)]" />
-          <span className="font-mono2 text-xs text-[var(--dim)]">or with verified email</span>
+          <span className="font-mono2 text-xs text-[var(--dim)]">or</span>
           <span className="flex-1 h-px bg-[var(--border)]" />
         </div>
 
@@ -377,10 +320,7 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
           <div role="status" className="rounded-2xl bg-[var(--surface2)] p-5">
             <p className="font-display text-2xl font-semibold">Check your email</p>
             <p className="text-[var(--dim)] leading-relaxed mt-2">
-              We sent a sign-in link to <strong className="text-[var(--text)]">{sentTo}</strong>.
-              Open it to {mode === "signup" ? "create your account" : "log in"} — the link
-              verifies your email, so no password is needed. It expires soon; if it
-              doesn&apos;t arrive, check your spam folder or send another.
+              Sign-in link sent to <strong className="text-[var(--text)]">{sentTo}</strong>.
             </p>
             <button type="button" onClick={() => setSentTo("")}
               className="mt-3 text-sm font-medium underline underline-offset-4 min-h-[40px]">
@@ -395,10 +335,6 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
                 value={email} onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com" autoComplete="email" className={`${inputCls} mt-1.5`} />
             </label>
-            <p className="text-sm text-[var(--dim)] leading-relaxed mt-3">
-              We&apos;ll email you a one-time sign-in link — opening it verifies your email,
-              so there&apos;s no password to create or remember.
-            </p>
 
             {error && (
               <p role="alert" className="mt-4 rounded-xl px-4 py-3 text-sm font-medium"
@@ -413,31 +349,8 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
             </button>
           </form>
         )}
-        </>) : (
-          <p className="text-sm text-[var(--dim)] leading-relaxed mt-5 rounded-xl bg-[var(--surface2)] px-4 py-3">
-            Email magic-link sign-in is an optional upgrade — it activates when
-            MongoDB and Resend are configured on this deployment. Google
-            sign-in above needs no database.
-          </p>
-        )}
-
-        <p className="text-sm text-[var(--dim)] leading-relaxed mt-5">
-          {mode === "signup"
-            ? "Your account is created automatically the first time you sign in with Google."
-            : "No account yet? Your first Google sign-in creates one automatically."}
-        </p>
+        </>) : null}
       </section>
-
-      <p className="text-sm text-[var(--dim)] leading-relaxed mt-5 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-4">
-        <strong className="text-[var(--text)]">How sign-in works.</strong> Google sign-in uses
-        your Google account — no password is created or stored here.
-        {emailConfigured
-          ? " The email option sends a one-time magic link that verifies your email address."
-          : ""}{" "}
-        {mongoConfigured
-          ? "Your progress, quiz bests, tutor history and weak topics are tracked per user in MongoDB."
-          : "Your progress, quiz bests, tutor history and weak topics are saved in this browser under your Google account, separate from other users on this device."}
-      </p>
     </div>
   );
 }

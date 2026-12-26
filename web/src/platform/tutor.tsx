@@ -204,7 +204,7 @@ export function TutorPanel({ sessionToken, open, onClose, context, done, goHash 
         role: "tutor",
         text: topic
           ? `Hi! I'm your platform AI tutor. You're on “${topic.title}” (${topic.moduleId}). Ask me a doubt about it, or tap a suggestion below — my answers are grounded in this platform's course content and I'll link the exact topic pages.`
-          : "Hi! I'm your platform AI tutor, grounded in this platform's course content. Ask me any AI/ML doubt, or tap a suggestion below — I'll answer from the built topics and link the exact pages.",
+          : "Hi! Ask me any AI/ML doubt.",
       }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -428,12 +428,9 @@ export function TutorPanel({ sessionToken, open, onClose, context, done, goHash 
           {showHistory && (
             <div className="mt-2.5 max-h-[180px] overflow-y-auto space-y-1.5">
               {historyQuery.isLoading ? (
-                <p className="text-sm text-[var(--dim)] py-2">Loading your saved doubts…</p>
+                <p className="text-sm text-[var(--dim)] py-2">Loading…</p>
               ) : history.length === 0 ? (
-                <p className="text-sm text-[var(--dim)] py-2 leading-relaxed">
-                  No saved doubts yet. Ask a question below and it will be saved here so you can reopen it
-                  in your next session — and repeated doubts help spot your weak topics.
-                </p>
+                <p className="text-sm text-[var(--dim)] py-2">No saved doubts yet.</p>
               ) : history.map((h) => {
                 const hc = h.topicId ? CONCEPT_BY_ID.get(h.topicId) : undefined;
                 return (
@@ -448,7 +445,7 @@ export function TutorPanel({ sessionToken, open, onClose, context, done, goHash 
                     <span className="block font-medium text-sm leading-snug">{h.question}</span>
                     <span className="block text-xs text-[var(--dim)] font-mono2 mt-0.5">
                       {new Date(h.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                      {hc ? ` · ${hc.moduleId} ${hc.title}` : ""} · tap to reopen answer
+                      {hc ? ` · ${hc.moduleId} ${hc.title}` : ""}
                     </span>
                   </button>
                 );
@@ -547,10 +544,6 @@ export function TutorPanel({ sessionToken, open, onClose, context, done, goHash 
               Ask
             </button>
           </form>
-          <p className="text-[11px] text-[var(--dim)] mt-2 leading-snug">
-            Grounded only in built topic content, with links to the exact pages · doubts saved in
-            this platform's database — clear anytime above. Drag the top{isPhone ? "" : " or left"} edge to resize.
-          </p>
         </div>
       </section>
     </div>

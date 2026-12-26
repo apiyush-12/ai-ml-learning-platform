@@ -196,9 +196,6 @@ function PlaygroundCard({ goHash }: { goHash: (h: string) => void }) {
       </span>
       <span className="block p-5">
         <span className="font-display text-[22px] font-semibold leading-snug block">How a Neural Network Learns</span>
-        <span className="text-sm text-[var(--dim)] leading-snug block mt-1.5">
-          A trainable playground: datasets, feature toggles, hidden layers, and a decision boundary that morphs as backpropagation runs.
-        </span>
         <span className="font-medium text-sm block mt-3 text-[var(--accent-ai)]">Open playground →</span>
       </span>
     </button>
@@ -215,10 +212,9 @@ export function HowIndex({ goHash }: { goHash: (h: string) => void }) {
     { key: "ML" as const, label: `Machine Learning (${ml.length})` },
     { key: "AI" as const, label: `Artificial Intelligence (${ai.length + 1})` },
   ];
-  const group = (title: string, sub: string, cards: ReactNode) => (
+  const group = (title: string, cards: ReactNode) => (
     <section aria-label={title} className="mt-9">
       <h2 className="font-display text-3xl font-semibold">{title}</h2>
-      <p className="text-[var(--dim)] mt-1 max-w-[640px]">{sub}</p>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">{cards}</div>
     </section>
   );
@@ -229,13 +225,7 @@ export function HowIndex({ goHash }: { goHash: (h: string) => void }) {
         <span aria-hidden>/</span><span aria-current="page" className="px-1 font-medium">How Things Work</span>
       </nav>
       <header className="mt-4">
-        <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent-ai)]">Dynamic architecture explorers · ML + AI</p>
-        <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.08] mt-2">How Things Work</h1>
-        <p className="text-[var(--dim)] leading-relaxed mt-3 max-w-[680px]">
-          Whole systems as layered 3D-style diagrams — for Machine Learning and Artificial Intelligence alike.
-          Zoom in, drag to rotate, click any layer and it pops out of the stack fully visible, explode the
-          layers apart to see them all at once, and press play to watch data travel through the architecture.
-        </p>
+        <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.08]">How Things Work</h1>
       </header>
       <div className="flex flex-wrap gap-2 mt-7" role="group" aria-label="Filter explorers by track">
         {tabs.map((t) => (
@@ -247,24 +237,21 @@ export function HowIndex({ goHash }: { goHash: (h: string) => void }) {
         ))}
       </div>
       {(filter === "ALL" || filter === "ML") && group(
-        "Machine Learning systems",
-        "Training pipelines, ensembles, clustering, validation and recommenders — how classical ML works end to end.",
+        "Machine Learning",
         ml.map((e) => <ExplorerCard key={e.id} e={e} goHash={goHash} />),
       )}
       {(filter === "ALL" || filter === "AI") && group(
-        "Artificial Intelligence systems",
-        "Transformers, RAG, agents, diffusion and LLM serving — the modern AI stack, layer by layer.",
+        "Artificial Intelligence",
         <>
           <PlaygroundCard goHash={goHash} />
           {ai.map((e) => <ExplorerCard key={e.id} e={e} goHash={goHash} />)}
         </>,
       )}
       <p className="text-sm text-[var(--dim)] leading-relaxed mt-10 max-w-[760px]">
-        Inspiration & further reading:{" "}
+        Further reading:{" "}
         <a href="https://playground.tensorflow.org" target="_blank" rel="noreferrer" className="underline underline-offset-2 font-medium text-[var(--accent-ai)]">TensorFlow Playground ↗</a>,{" "}
         <a href="https://bbycroft.net/llm" target="_blank" rel="noreferrer" className="underline underline-offset-2 font-medium text-[var(--accent-ai)]">LLM Visualization by Brendan Bycroft ↗</a>,{" "}
         <a href="https://jalammar.github.io/illustrated-transformer/" target="_blank" rel="noreferrer" className="underline underline-offset-2 font-medium text-[var(--accent-ai)]">The Illustrated Transformer by Jay Alammar ↗</a>.
-        All diagrams, code and explanations here are original implementations.
       </p>
     </div>
   );

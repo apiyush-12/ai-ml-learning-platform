@@ -68,49 +68,11 @@ function pathToRoute(path: string): Route {
 const TRACK_LABEL: Record<TrackId, string> = { ML: "Machine Learning", AI: "Artificial Intelligence" };
 const accent = (t: TrackId) => (t === "ML" ? "var(--accent)" : "var(--accent-ai)");
 
-const TRACK_INTRO: Record<TrackId, { tagline: string; intro: string; outcomes: string[] }> = {
-  ML: {
-    tagline: "Models that learn patterns from data",
-    intro:
-      "Machine Learning is where a program improves from examples instead of hand-written rules. Go from data and maths, through regression and classification, to trees, ensembles, clustering and production — one atomic concept at a time, in the order each idea needs the previous one.",
-    outcomes: ["Prepare & engineer features", "Train regression & classification models", "Evaluate honestly (precision, recall, ROC)", "Cluster, tune & ship models"],
-  },
-  AI: {
-    tagline: "Neural networks, transformers, LLMs & agents",
-    intro:
-      "Artificial Intelligence here is the modern stack: how neural networks learn, how text becomes tokens and embeddings, how attention and transformers work inside an LLM, and how generation, RAG and agents are built on top. Every atomic piece — Token, Q/K/V, KV Cache, LoRA — gets its own animated page.",
-    outcomes: ["Understand tokens, embeddings & attention", "Read a transformer block end to end", "Control generation (temperature, top-p)", "Build RAG & agent systems"],
-  },
+const TRACK_INTRO: Record<TrackId, { tagline: string }> = {
+  ML: { tagline: "Models that learn patterns from data" },
+  AI: { tagline: "Neural networks, transformers, LLMs & agents" },
 };
 
-const MODULE_INTRO: Record<string, string> = {
-  "ML-0": "What ML is, the kinds of data, and the vocabulary every later module uses.",
-  "ML-1": "The statistics and linear algebra underneath every model — mean to gradient.",
-  "ML-2": "Cleaning, encoding, scaling and engineering features so models can learn.",
-  "ML-3": "How learning actually happens: loss, gradient descent, bias–variance, regularization.",
-  "ML-4": "Predicting numbers: linear & polynomial regression, residuals, R².",
-  "ML-5": "Predicting classes with probabilities: logistic regression, sigmoid, Naive Bayes.",
-  "ML-6": "Distance and margin methods: KNN, SVM, kernels and the geometry of separation.",
-  "ML-7": "Decision trees and ensembles — bagging, boosting, Random Forest, XGBoost.",
-  "ML-8": "Measuring models honestly: confusion matrix, precision/recall, ROC-AUC.",
-  "ML-9": "Finding structure without labels: clustering, PCA, anomaly detection.",
-  "ML-10": "Choosing hyperparameters and models: grid, random and Bayesian search.",
-  "ML-11": "Forecasting over time and recommending items to users.",
-  "ML-12": "Shipping ML: APIs, Docker, experiment tracking, drift and monitoring.",
-  "ML-13": "Learning from rewards, classically: policy gradients, actor-critic, DQN, TD learning and exploration.",
-  "AI-0": "What AI is, classical search, and where ML, deep learning and GenAI fit.",
-  "AI-1": "Neurons, activations, backpropagation and optimizers — the deep learning base.",
-  "AI-2": "CNNs for images and RNN/LSTM for sequences, before transformers took over.",
-  "AI-3": "How language enters a model: tokens, tokenization, embeddings, position.",
-  "AI-4": "Inside the transformer: Q/K/V, attention, masking, FFN, KV cache.",
-  "AI-5": "How LLMs are trained: pretraining, SFT, RLHF/DPO, perplexity, scaling.",
-  "AI-6": "Generating text well: temperature, top-k/top-p, quantization, LoRA, prompting.",
-  "AI-7": "Embeddings, vector search and RAG — grounding LLMs in your documents.",
-  "AI-8": "Agents that reason and act: tools, ReAct, memory, LangGraph, MCP.",
-  "AI-9": "Vision, multimodal, diffusion, speech and document AI.",
-  "AI-10": "Learning from rewards: MDPs, Q-learning, policy gradients, PPO.",
-  "AI-11": "Bias, explainability, privacy, safety and red-teaming AI systems.",
-};
 
 export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authConfigured = true, googleConfigured = false, emailConfigured = false, mongoConfigured = false, missingAuthEnv = [] }: {
   user: { id: string; name: string; email: string; image?: string | null } | null;
@@ -130,7 +92,7 @@ export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authC
   const guestMode = !authConfigured;
   setLocalDataNamespace(sessionUser?.email);
   const user = sessionUser ?? (guestMode
-    ? { id: "guest", name: "Guest", email: "Guest mode — progress saved in this browser", image: null }
+    ? { id: "guest", name: "Guest", email: "", image: null }
     : null);
   const queryClient = useQueryClient();
   const [route, setRoute] = useState<Route>(() => pathToRoute(initialPath));
@@ -230,10 +192,7 @@ export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authC
             className="flex items-center gap-2.5 min-h-[44px] text-left"
             onClick={() => go(user ? { kind: "home" } : { kind: "landing" })}>
             <span aria-hidden className="grid place-items-center w-9 h-9 rounded-[10px] bg-[var(--stage)] text-[var(--viz-line)] font-mono2 font-semibold text-sm">∑</span>
-            <span className="leading-none">
-              <span className="font-display font-semibold text-base sm:text-lg block whitespace-nowrap">Concept Atlas</span>
-              <span className="hidden sm:block text-[11px] font-mono2 uppercase tracking-[0.14em] text-[var(--dim)]">AI &amp; ML, visualized</span>
-            </span>
+            <span className="font-display font-semibold text-base sm:text-lg whitespace-nowrap">Concept Atlas</span>
           </button>
           {user ? (
           <nav aria-label="Tracks" className="ml-auto flex items-center gap-2">
@@ -281,17 +240,7 @@ export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authC
                 <div role="menu" aria-label="Profile"
                   className="absolute right-0 mt-2 w-[260px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl p-4 z-40">
                   <p className="font-semibold leading-snug">{user.name}</p>
-                  <p className="text-sm text-[var(--dim)] break-all">{user.email}</p>
-                  <p className="font-mono2 text-[11px] uppercase tracking-[0.12em] text-[var(--dim)] mt-2">
-                    {guestMode ? "Guest mode" : emailConfigured ? "Google / verified email account" : "Google account"}
-                  </p>
-                  <p className="text-xs text-[var(--dim)] leading-relaxed mt-2">
-                    {guestMode
-                      ? "Real Google sign-in activates once AUTH_SECRET, AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set. Until then, progress, quiz bests, tutor history and weak topics are saved in this browser only."
-                      : mongoConfigured
-                        ? "Progress, quiz bests, tutor history and weak topics are tracked for this profile only."
-                        : "Progress, quiz bests, tutor history and weak topics are saved in this browser under your Google account, separate from other users on this device."}
-                  </p>
+                  {user.email && <p className="text-sm text-[var(--dim)] break-all">{user.email}</p>}
                   <button type="button" role="menuitem" onClick={() => handleSignOut("/login")}
                     className="mt-4 w-full px-4 py-3 rounded-full border-2 font-semibold min-h-[48px] card-hover bg-[var(--surface)]"
                     style={{ borderColor: "var(--accent)", color: "var(--accent)" }}>
@@ -370,6 +319,13 @@ export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authC
             onToggle={(d) => toggle.mutate({ conceptId: concept.id, done: d })} />;
         })()}
       </main>
+
+      <footer className="border-t border-[var(--border)]">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-6 flex items-center gap-2.5">
+          <span aria-hidden className="grid place-items-center w-7 h-7 rounded-lg bg-[var(--stage)] text-[var(--viz-line)] font-mono2 font-semibold text-xs">∑</span>
+          <span className="font-display font-semibold">Concept Atlas</span>
+        </div>
+      </footer>
 
       {user && <button type="button" onClick={() => setTutorOpen(true)} aria-label="Open AI tutor"
         className="fixed right-4 bottom-safe-offset-4 z-40 px-5 py-3.5 rounded-full text-white font-semibold shadow-2xl min-h-[52px] card-hover"
@@ -458,7 +414,7 @@ function SearchBox({ scope, go }: { scope: TrackId | "ALL"; go: (r: Route) => vo
       {q && (
         <div className="absolute z-20 left-0 right-0 mt-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl overflow-hidden">
           {results.length === 0 ? (
-            <p className="px-5 py-4 text-sm text-[var(--dim)]">No concept matches “{query.trim()}”. Try a shorter word.</p>
+            <p className="px-5 py-4 text-sm text-[var(--dim)]">No matches for “{query.trim()}”.</p>
           ) : (
             <ul className="divide-y divide-[var(--border)]">
               {results.map((c) => (
@@ -489,8 +445,7 @@ function HeroVisual() {
   return (
     <div role="img" aria-label="Animated illustration: a sentence splitting into tokens, embedding as points, and attending to each other"
       className="rounded-3xl bg-[var(--stage)] text-[var(--stage-text)] p-5 sm:p-6 overflow-hidden shadow-xl">
-      <p className="font-mono2 text-[11px] uppercase tracking-[0.18em] text-white/50">Watch a concept move</p>
-      <div className="flex flex-wrap gap-1.5 mt-4">
+      <div className="flex flex-wrap gap-1.5">
         {tokens.map((t, i) => (
           <span key={t} className="token-chip font-mono2 text-sm px-2.5 py-1.5 rounded-lg border"
             style={{ animationDelay: `${i * 0.45}s`, borderColor: CHIP_COLORS[i], color: CHIP_COLORS[i] }}>
@@ -573,17 +528,11 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
     <div>
       <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
         <div>
-          <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent)]">
-            {ALL_CONCEPTS.length} atomic subtopics · 2 tracks · {MODULES.length} sections
-          </p>
-          <h1 className="font-display text-[42px] sm:text-6xl font-semibold leading-[1.05] mt-3">
+          <h1 className="font-display text-[42px] sm:text-6xl font-semibold leading-[1.05]">
             Every AI &amp; ML concept, one visual at a time.
           </h1>
           <p className="text-lg text-[var(--dim)] leading-relaxed mt-4 max-w-[540px]">
-            A structured platform, screen by screen: pick a track below, open a section of topics, then enter a single
-            subtopic like <strong className="text-[var(--text)]">Token</strong> or{" "}
-            <strong className="text-[var(--text)]">Gradient Descent</strong> and learn it by playing with an
-            animated visualization, a step-by-step dry run, code, and a quiz.
+            {BUILT_IDS.size} interactive topics across {ALL_CONCEPTS.length} concepts.
           </p>
           <div className="mt-6 max-w-[540px]"><SearchBox scope="ALL" go={go} /></div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-6">
@@ -601,8 +550,7 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
         <HeroVisual />
       </div>
 
-      <h2 className="font-display text-3xl font-semibold mt-14">Choose your track</h2>
-      <p className="text-[var(--dim)] mt-1">Two separate, structured paths. Open one to explore its sections, each holding its subtopics.</p>
+      <h2 className="font-display text-3xl font-semibold mt-14">Tracks</h2>
       <div className="grid md:grid-cols-2 gap-5 mt-6">
         {(["ML", "AI"] as TrackId[]).map((t) => {
           const concepts = ALL_CONCEPTS.filter((c) => c.track === t);
@@ -625,12 +573,6 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
                 <div className="mt-4"><TrackMiniViz track={t} /></div>
               </div>
               <div className="p-6">
-                <p className="leading-relaxed text-[15px] text-[var(--dim)]">{TRACK_INTRO[t].intro}</p>
-                <ul className="mt-4 grid sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-                  {TRACK_INTRO[t].outcomes.map((o) => (
-                    <li key={o} className="flex gap-2"><span aria-hidden style={{ color: accent(t) }}>✓</span><span>{o}</span></li>
-                  ))}
-                </ul>
                 <div className="flex flex-wrap gap-x-5 gap-y-1 mt-5 font-mono2 text-sm">
                   <span><strong>{concepts.length}</strong> <span className="text-[var(--dim)]">concepts</span></span>
                   <span><strong>{mods.length}</strong> <span className="text-[var(--dim)]">sections</span></span>
@@ -647,7 +589,7 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
                   onClick={() => go({ kind: "quiz", track: t })}
                   className="mt-3 w-full px-5 py-3 rounded-full font-semibold min-h-[48px] border-2 card-hover bg-[var(--surface)]"
                   style={{ borderColor: accent(t), color: accent(t) }}>
-                  📝 {t} Quiz — test yourself →
+                  {t} Quiz →
                 </button>
               </div>
             </article>
@@ -660,13 +602,11 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
       <section className="mt-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--accent-ai)]">Dynamic architecture diagrams</p>
-            <h2 className="font-display text-3xl font-semibold mt-1.5">How Things Work</h2>
-            <p className="text-[var(--dim)] mt-1 max-w-[620px]">Whole ML and AI systems in layered 3D — training pipelines, boosting, recommenders, transformers, diffusion, LLM serving. Zoom, rotate, click each layer, play the data flow.</p>
+            <h2 className="font-display text-3xl font-semibold">How Things Work</h2>
           </div>
           <button type="button" onClick={() => go({ kind: "how" })}
             className="px-6 py-3.5 rounded-full text-white font-semibold min-h-[52px] card-hover" style={{ background: "var(--accent-ai)" }}>
-            Open all {EXPLORERS.length + 1} explorers →
+            All {EXPLORERS.length + 1} explorers →
           </button>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
@@ -684,7 +624,6 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
             </span>
             <span className="block p-5">
               <span className="font-display text-[21px] font-semibold leading-snug block">How a Neural Network Learns</span>
-              <span className="text-sm text-[var(--dim)] leading-snug block mt-1.5">Train a real MLP in-browser: XOR, features x₁²/x₂², hidden layers 5,2, live decision boundary.</span>
               <span className="font-medium text-sm block mt-3 text-[var(--accent-ai)]">Open playground →</span>
             </span>
           </button>
@@ -705,7 +644,6 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
               </span>
               <span className="block p-5">
                 <span className="font-display text-[21px] font-semibold leading-snug block">{e.title}</span>
-                <span className="text-sm text-[var(--dim)] leading-snug block mt-1.5">{e.tagline}</span>
                 <span className="font-medium text-sm block mt-3" style={{ color: e.accent }}>Explore layers →</span>
               </span>
             </button>
@@ -716,17 +654,12 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
       <section className="mt-12 rounded-3xl bg-[var(--stage)] text-[var(--stage-text)] p-6 sm:p-8 shadow-xl">
         <div className="grid md:grid-cols-[1fr_auto] gap-6 items-center">
           <div>
-            <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[#f2c14e]">✦ Interactive AI tutor</p>
-            <h2 className="font-display text-3xl font-semibold mt-2">Stuck on a concept? Ask the tutor.</h2>
-            <p className="text-white/70 leading-relaxed mt-2 max-w-[600px]">
-              The platform AI tutor knows which track, section and subtopic you're on. Ask a doubt,
-              get a simpler explanation or a real example, take an interview question, or get quizzed —
-              every answer grounded in this platform's course content, with links to the exact topic pages.
-            </p>
+            <h2 className="font-display text-3xl font-semibold">✦ AI Tutor</h2>
+            <p className="text-white/70 leading-relaxed mt-2">Ask doubts from any topic.</p>
           </div>
           <button type="button" onClick={onTutor}
             className="px-7 py-4 rounded-full bg-[#f2c14e] text-[#101826] font-bold text-base min-h-[56px] card-hover">
-            ✦ Open AI Tutor
+            Open AI Tutor
           </button>
         </div>
         <div className="grid sm:grid-cols-2 gap-3 mt-6">
@@ -734,19 +667,12 @@ function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; 
             <button key={t} type="button" onClick={() => go({ kind: "quiz", track: t })}
               aria-label={`Open dedicated ${t} quiz page`}
               className="text-left rounded-2xl border border-white/20 p-5 card-hover min-h-[88px]">
-              <span className="font-mono2 text-xs uppercase tracking-[0.16em]" style={{ color: t === "ML" ? "#2dd4bf" : "#a79bff" }}>
-                Dedicated quiz page
-              </span>
-              <span className="font-display text-2xl font-semibold block mt-1">{t} Quiz →</span>
-              <span className="text-white/60 text-sm">Mixed {t} quiz or section-by-section, with instant feedback.</span>
+              <span className="font-display text-2xl font-semibold block">{t} Quiz →</span>
             </button>
           ))}
         </div>
       </section>
 
-      <p className="text-center text-sm text-[var(--dim)] mt-10 font-mono2">
-        Dashboard → Track → Section → Subtopic · one screen at a time, in prerequisite order
-      </p>
     </div>
   );
 }
@@ -760,18 +686,12 @@ function WeakTopicsSection({ sessionToken, go, onTutor }: { sessionToken: string
     .filter((w) => w.concept);
   return (
     <section className="mt-12" aria-label="Revise your weak topics">
-      <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[#b42318]">Personalized revision</p>
-      <h2 className="font-display text-3xl font-semibold mt-1.5">Revise your weak topics</h2>
+      <h2 className="font-display text-3xl font-semibold">Weak topics</h2>
       {weakQuery.isLoading ? (
-        <p className="text-[var(--dim)] mt-3">Checking your quiz answers and tutor doubts…</p>
+        <p className="text-[var(--dim)] mt-3">Loading…</p>
       ) : items.length === 0 ? (
         <div className="mt-4 rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-6">
-          <p className="leading-relaxed">
-            <strong>No weak topics yet.</strong> Answer quiz questions or ask the AI tutor doubts —
-            topics you miss in quizzes, or ask about repeatedly, will appear here with the reason,
-            so you know exactly what to revise. Your history is stored only in this platform's
-            database and can be cleared anytime from the tutor panel.
-          </p>
+          <p className="leading-relaxed"><strong>No weak topics yet.</strong></p>
           <div className="flex flex-wrap gap-3 mt-4">
             <button type="button" onClick={() => go({ kind: "quiz", track: "ML" })}
               className="px-5 py-3 rounded-full text-white font-semibold min-h-[48px] card-hover" style={{ background: "var(--accent)" }}>
@@ -786,10 +706,6 @@ function WeakTopicsSection({ sessionToken, go, onTutor }: { sessionToken: string
         </div>
       ) : (
         <>
-          <p className="text-[var(--dim)] mt-1">
-            Spotted from your quiz mistakes and repeated tutor doubts, strongest signal first.
-            Stored only in this platform's database — clear tutor history anytime from the tutor panel.
-          </p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
             {items.map((w) => {
               const c = w.concept as Concept;
@@ -855,7 +771,7 @@ function TrackPage({ track, done, go, onTutor }: { track: TrackId; done: Set<str
             {track} track · {concepts.length} concepts · {mods.length} sections
           </p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.08] mt-2">{TRACK_LABEL[track]}</h1>
-          <p className="text-[var(--dim)] leading-relaxed mt-3 max-w-[620px]">{TRACK_INTRO[track].intro}</p>
+          <p className="text-[var(--dim)] leading-relaxed mt-3 max-w-[620px]">{TRACK_INTRO[track].tagline}</p>
           <div className="max-w-[460px] mt-6"><ProgressBar doneCount={doneCount} total={concepts.length} track={track} /></div>
           {firstLive && (
             <button type="button" onClick={() => go({ kind: "topic", id: firstLive.id })}
@@ -877,7 +793,7 @@ function TrackPage({ track, done, go, onTutor }: { track: TrackId; done: Set<str
         <button type="button" onClick={() => go({ kind: "quiz", track })}
           aria-label={`Open ${track} Quiz page`}
           className="px-6 py-3.5 rounded-full text-white font-semibold min-h-[52px] card-hover" style={{ background: accent(track) }}>
-          📝 {track} Quiz →
+          {track} Quiz →
         </button>
         <button type="button" onClick={onTutor}
           className="px-6 py-3.5 rounded-full font-semibold min-h-[52px] border-2 card-hover bg-[var(--surface)]"
@@ -886,8 +802,7 @@ function TrackPage({ track, done, go, onTutor }: { track: TrackId; done: Set<str
         </button>
       </div>
 
-      <h2 className="font-display text-3xl font-semibold mt-10">{track} sections, in learning order</h2>
-      <p className="text-[var(--dim)] mt-1">Each section groups related subtopics. Open a section to see only its subtopics; each subtopic then opens its own dedicated topic page.</p>
+      <h2 className="font-display text-3xl font-semibold mt-10">Sections</h2>
       <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6 list-none p-0">
         {mods.map((m, i) => {
           const mDone = m.concepts.filter((c) => done.has(c.id)).length;
@@ -902,7 +817,7 @@ function TrackPage({ track, done, go, onTutor }: { track: TrackId; done: Set<str
                   <span className="font-mono2 text-xs text-[var(--dim)]">step {i + 1} of {mods.length}</span>
                 </span>
                 <span className="font-display text-[22px] font-semibold leading-snug mt-2">{m.title}</span>
-                <span className="text-sm text-[var(--dim)] leading-snug mt-1.5 flex-1">{MODULE_INTRO[m.id]}</span>
+                <span className="flex-1" />
                 <span className="flex flex-wrap gap-x-4 gap-y-1 font-mono2 text-xs mt-4">
                   <span>{m.concepts.length} subtopics</span>
                   {mLive > 0 && <span style={{ color: accent(track) }}>● {mLive} interactive</span>}
@@ -949,7 +864,6 @@ function ModulePage({ track, moduleId, done, go }: { track: TrackId; moduleId: s
           {track} · Section {pos + 1} of {mods.length} · {mod.id}
         </p>
         <h1 className="font-display text-4xl sm:text-[44px] font-semibold leading-[1.1] mt-2">{mod.title}</h1>
-        <p className="text-[var(--dim)] leading-relaxed mt-3 max-w-[640px]">{MODULE_INTRO[mod.id]}</p>
         <div className="max-w-[460px] mt-5"><ProgressBar doneCount={doneCount} total={mod.concepts.length} track={track} /></div>
       </section>
 
@@ -964,7 +878,7 @@ function ModulePage({ track, moduleId, done, go }: { track: TrackId; moduleId: s
       </div>
 
       {shown.length === 0 ? (
-        <p className="text-[var(--dim)] mt-8">No subtopics in this filter yet{filter === "done" ? " — mark a subtopic done and it will appear here." : "."}</p>
+        <p className="text-[var(--dim)] mt-8">No topics here yet.</p>
       ) : (
         <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5 list-none p-0">
           {shown.map((c) => {
@@ -982,7 +896,7 @@ function ModulePage({ track, moduleId, done, go }: { track: TrackId; moduleId: s
                   <span className="font-display text-xl font-semibold leading-snug mt-2.5">{c.title}</span>
                   {tagline && <span className="text-sm text-[var(--dim)] leading-snug mt-1 flex-1">{tagline}</span>}
                   <span className="font-medium text-sm mt-3" style={{ color: accent(track) }}>
-                    {BUILT_IDS.has(c.id) ? "Enter subtopic — play the visualization →" : "View subtopic →"}
+                    {BUILT_IDS.has(c.id) ? "Open topic →" : "View topic →"}
                   </span>
                 </button>
               </li>
@@ -1112,7 +1026,7 @@ function TopicPage({ sessionToken, concept, done, onToggle, go }: {
         <>
           <section aria-label="Interactive visualization" className="mt-7">
             <h2 className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--dim)] mb-3">
-              ▶ Play with it — animated visualization
+              ▶ Visualization
             </h2>
             <Viz key={content.id} />
           </section>
@@ -1168,14 +1082,7 @@ function TopicPage({ sessionToken, concept, done, onToggle, go }: {
         </>
       ) : (
         <div className="mt-7 rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8">
-          <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--dim)]">○ Upcoming batch</p>
-          <p className="leading-[1.7] mt-3 text-[16.5px]">
-            <strong>{concept.title}</strong> is subtopic {concept.index + 1} of {mod?.concepts.length} in{" "}
-            <strong>{concept.moduleId} · {mod?.title}</strong> ({pos + 1} of {trackList.length} in the {concept.track} track).
-            Its dedicated screen — animated visualization, dry run, math, code, interview Q&amp;A and quiz — arrives
-            in a later batch, built module by module in map order.
-          </p>
-          <p className="leading-[1.7] mt-3 text-[var(--dim)]">Already know this concept? Mark it done below and your progress still counts.</p>
+          <p className="font-mono2 text-xs uppercase tracking-[0.18em] text-[var(--dim)]">○ Upcoming</p>
           <NearbyBuilt concept={concept} go={go} />
         </div>
       )}
@@ -1186,16 +1093,16 @@ function TopicPage({ sessionToken, concept, done, onToggle, go }: {
           style={done
             ? { background: accent(concept.track), color: "#fff", borderColor: "transparent" }
             : { borderColor: accent(concept.track), color: accent(concept.track), background: "var(--surface)" }}>
-          {done ? "✓ Marked done — tap to undo" : "Mark this subtopic done"}
+          {done ? "✓ Done" : "Mark done"}
         </button>
         <button type="button" onClick={() => go({ kind: "module", track: concept.track, moduleId: concept.moduleId })}
           className="px-5 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] font-medium min-h-[52px]">
-          ← Back to Section {concept.moduleId} subtopics
+          ← Section {concept.moduleId}
         </button>
         <button type="button" onClick={() => go({ kind: "how" })}
           className="px-5 py-3.5 rounded-full border-2 font-semibold min-h-[52px] card-hover bg-[var(--surface)]"
           style={{ borderColor: "var(--accent-ai)", color: "var(--accent-ai)" }}>
-          ◈ See it in How Things Work (3D)
+          ◈ How Things Work
         </button>
       </div>
 
@@ -1229,7 +1136,7 @@ function NearbyBuilt({ concept, go }: { concept: Concept; go: (r: Route) => void
   if (!nearby.length) return null;
   return (
     <div className="mt-6">
-      <p className="font-semibold">Interactive subtopics nearest to this one:</p>
+      <p className="font-semibold">Nearby topics</p>
       <div className="flex flex-wrap gap-2 mt-2.5">
         {nearby.map(({ c }) => (
           <button key={c.id} type="button" onClick={() => go({ kind: "topic", id: c.id })}

@@ -4,9 +4,8 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Concept Atlas — AI & ML, visualized",
-  description:
-    "Learn AI and ML concept by concept, each with an interactive visualization, quizzes, and a tutor grounded in the course content.",
+  title: "Concept Atlas",
+  description: "AI and ML concepts with interactive visualizations, quizzes, and a tutor.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
