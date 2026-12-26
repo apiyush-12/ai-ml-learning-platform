@@ -13,7 +13,11 @@ Built by **Piyush Kumar** ([@apiyush-12](https://github.com/apiyush-12)).
 - **Separate quizzes per track:** a 240-question bank for ML and a 240-question bank for AI, with best-score tracking per track.
 - **AI tutor:** ask doubts from anywhere in the app (resizable/expandable panel). Answers are grounded in the platform's own course content. Your doubt history is saved, and topics you repeatedly ask about — or get wrong in quizzes — surface as **weak topics** on the dashboard for revision.
 - **How Things Work:** 14 architecture explorers (6 ML + 8 AI) with 3D-style layered diagrams — zoom, rotate, hover/click a layer to pop it out, and an explode slider to pull the whole stack apart.
-- **Progress tracking:** mark concepts done and watch per-section and per-track progress fill up; progress, quiz bests, tutor history, and quiz attempts persist in SQLite.
+- **Landing page + login/signup:** logged-out visitors land on a marketing page (live 488/628 stats, track cards, How Things Work preview, sample topics) and sign in before the dashboard — email/password, a clearly-labeled Google-prototype profile, or a shared guest profile. Successful sign-in redirects to the dashboard; deep links opened while logged out continue after sign-in.
+- **Per-user tracking:** every learner profile keeps its own progress %, quiz bests/attempts, tutor history, and weak topics, isolated server-side by session. Switch user or log out from the dashboard header; the session is remembered across reloads. Pre-auth data was migrated to the owner's profile.
+- **Progress tracking:** mark concepts done and watch per-section and per-track progress fill up; progress, quiz bests, tutor history, and quiz attempts persist in SQLite, scoped per user.
+
+> **Honest note on auth (hosted prototype):** real Google OAuth and verified email cannot run inside the hosted runtime, so sign-in is a working prototype, labeled as such in-app: local profiles in SQLite, passwords stored only as PBKDF2-HMAC-SHA256 hashes with per-account random salts (never plaintext), server-issued session tokens (only their hashes stored), login throttling, and an owner-only claim for the migrated profile. No verification is faked. The production Next.js version replaces this with real Google OAuth + email verification (Clerk/Auth.js/Supabase Auth) and MongoDB Atlas or PostgreSQL.
 
 ## Curriculum at a glance
 
@@ -32,7 +36,7 @@ Latest batch (batch 24) added classic reinforcement-learning ML (new ML-13 secti
 | Visualizations | Hand-rolled SVG components (no charting library for the concept viz), CSS keyframe animations |
 | Data fetching | TanStack Query over typed server actions |
 | Server | TypeScript actions (`server/src/actions.ts`) validated with Zod |
-| Database | SQLite via Drizzle ORM — progress, quiz bests, tutor history, quiz attempts |
+| Database | SQLite via Drizzle ORM — users, sessions, login attempts, per-user progress, quiz bests, tutor history, quiz attempts |
 | AI tutor | Hosted model inference, grounded in the platform's own content snippets |
 | Tooling | Bun (package manager + bundler), TypeScript strict mode |
 
@@ -44,7 +48,8 @@ Latest batch (batch 24) added classic reinforcement-learning ML (new ML-13 secti
 │   ├── index.html            # entry HTML
 │   ├── build.mjs             # client bundle script
 │   └── src/
-│       ├── App.tsx           # dashboard, track/section/topic screens, routing
+│       ├── App.tsx           # dashboard, track/section/topic screens, routing, auth gating
+│       ├── landing.tsx       # landing page + login/signup screens (prototype auth)
 │       ├── main.tsx          # React entry point
 │       ├── api.ts            # typed RPC client for server actions
 │       ├── theme.css         # design tokens, animations, dark mode
@@ -58,7 +63,7 @@ Latest batch (batch 24) added classic reinforcement-learning ML (new ML-13 secti
 │       └── playground.tsx    # interactive playground screens
 ├── server/
 │   └── src/
-│       ├── actions.ts        # progress, quiz, tutor-history, weak-topic, ask-tutor actions
+│       ├── actions.ts        # auth/session, progress, quiz, tutor-history, weak-topic, ask-tutor actions
 │       └── schema.ts         # Drizzle schema (SQLite tables)
 ├── drizzle/                  # SQL migrations
 ├── package.json
@@ -96,8 +101,8 @@ Environment variables: none are required by the app code itself in the hosted ru
 ## Roadmap
 
 - [ ] Finish the remaining 140 mapped concepts (61 ML + 79 AI, continuing the 10-per-batch cadence) to reach full 628/628 interactive coverage — the concept map is frozen at 628, so no new concepts will be added
-- [ ] Landing page + login/signup (Google or verified email) with per-user progress tracking
-- [ ] Production deployment (Next.js-style standalone build with a hosted Postgres/MongoDB and real OAuth/email verification)
+- [x] Landing page + login/signup with per-user progress tracking (hosted prototype auth: local profiles, hashed passwords, server sessions — see honest note above)
+- [ ] Production deployment (Next.js standalone build with MongoDB Atlas/PostgreSQL and real Google OAuth + email verification replacing the prototype auth)
 - [ ] More How Things Work explorers and deeper playgrounds
 
 ## References & inspiration

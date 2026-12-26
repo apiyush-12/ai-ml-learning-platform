@@ -275,7 +275,7 @@ function shuffled<T>(arr: T[], seed: number): T[] {
 
 const TRACK_LABEL: Record<TrackId, string> = { ML: "Machine Learning", AI: "Artificial Intelligence" };
 
-export function QuizPage({ track, goHash, initialSection }: { track: TrackId; goHash: (h: string) => void; initialSection?: string }) {
+export function QuizPage({ sessionToken, track, goHash, initialSection }: { sessionToken: string; track: TrackId; goHash: (h: string) => void; initialSection?: string }) {
   const queryClient = useQueryClient();
   const bank = useMemo(() => questionBank(track), [track]);
   const sections = useMemo(() => {
@@ -291,15 +291,15 @@ export function QuizPage({ track, goHash, initialSection }: { track: TrackId; go
   const [modeLabel, setModeLabel] = useState("");
   const accent = track === "ML" ? "var(--accent)" : "var(--accent-ai)";
 
-  const bestQuery = useQuery({ queryKey: ["quiz-best"], queryFn: () => api.getQuizBest({}) });
+  const bestQuery = useQuery({ queryKey: ["quiz-best", sessionToken], queryFn: () => api.getQuizBest({ sessionToken }) });
   const best = bestQuery.data?.best.find((b) => b.track === track);
   const saveBest = useMutation({
-    mutationFn: (args: { track: TrackId; score: number; total: number }) => api.setQuizBest(args),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["quiz-best"] }),
+    mutationFn: (args: { track: TrackId; score: number; total: number }) => api.setQuizBest({ sessionToken, ...args }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["quiz-best", sessionToken] }),
   });
 
   const recordAnswer = useMutation({
-    mutationFn: (args: { topicId: string; track: TrackId; correct: boolean }) => api.recordQuizAnswer(args),
+    mutationFn: (args: { topicId: string; track: TrackId; correct: boolean }) => api.recordQuizAnswer({ sessionToken, ...args }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["weak-topics"] }),
   });
 

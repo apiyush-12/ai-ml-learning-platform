@@ -29,6 +29,27 @@
       "when": 1798234774702,
       "tag": "0004_tutor_history_and_quiz_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798303420648,
+      "tag": "0005_users_and_per_user_scoping",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798303554187,
+      "tag": "0006_sessions_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798303733243,
+      "tag": "0007_login_attempts_throttling",
+      "breakpoints": true
     }
   ]
 }

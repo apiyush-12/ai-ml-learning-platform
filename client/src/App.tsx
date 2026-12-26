@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import { api } from "./api";
@@ -9,10 +9,14 @@ import { QuizPage } from "./quiz";
 import { TutorPanel, type TutorContext } from "./tutor";
 import { EXPLORERS, HowExplorer, HowIndex } from "./how";
 import { NeuralPlayground } from "./playground";
+import { AuthScreen, LandingPage, type SessionUser } from "./landing";
 
 /* Page-based structure, one screen per level (App-Router style, hash-mirrored):
    #/ dashboard · #/ml|#/ai track · #/ai/AI-3 module · #/topic/ai-token topic */
 type Route =
+  | { kind: "landing" }
+  | { kind: "login" }
+  | { kind: "signup" }
   | { kind: "home" }
   | { kind: "track"; track: TrackId }
   | { kind: "module"; track: TrackId; moduleId: string }
@@ -22,6 +26,9 @@ type Route =
   | { kind: "topic"; id: string };
 
 function routeToHash(r: Route): string {
+  if (r.kind === "landing") return "#/welcome";
+  if (r.kind === "login") return "#/login";
+  if (r.kind === "signup") return "#/signup";
   if (r.kind === "home") return "#/";
   if (r.kind === "track") return `#/${r.track.toLowerCase()}`;
   if (r.kind === "module") return `#/${r.track.toLowerCase()}/${r.moduleId}`;
@@ -32,6 +39,9 @@ function routeToHash(r: Route): string {
 }
 function hashToRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (parts[0] === "welcome") return { kind: "landing" };
+  if (parts[0] === "login") return { kind: "login" };
+  if (parts[0] === "signup") return { kind: "signup" };
   if (parts[0] === "topic" && parts[1] && CONCEPT_BY_ID.has(parts[1])) return { kind: "topic", id: parts[1] };
   if (parts[0] === "how" && parts[1] && (parts[1] === "neural-playground" || EXPLORERS.some((e) => e.id === parts[1]))) return { kind: "howExplorer", id: parts[1] };
   if (parts[0] === "how") return { kind: "how" };
@@ -99,6 +109,68 @@ export function App() {
   const [route, setRoute] = useState<Route>(() => hashToRoute(window.location.hash));
   const [notice, setNotice] = useState("");
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  // Prototype-auth session: the signed-in local profile, remembered across
+  // reloads. All learner data (progress/quiz/tutor/weak topics) is scoped
+  // to this profile id server-side.
+  const [session, setSession] = useState<{ user: SessionUser; token: string } | null>(() => {
+    try {
+      const raw = localStorage.getItem("atlas-session-v1");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { user?: SessionUser; token?: string };
+      return parsed.user && parsed.token ? { user: parsed.user, token: parsed.token } : null;
+    } catch { return null; }
+  });
+  const user = session?.user ?? null;
+  const sessionToken = session?.token ?? "";
+  const intendedHash = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    api.getProfile({ sessionToken })
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.user) {
+          setSession(null);
+          try { localStorage.removeItem("atlas-session-v1"); } catch { /* ignore */ }
+        } else if (res.user.name !== user.name || res.user.email !== user.email) {
+          setSession({ user: res.user, token: sessionToken });
+          try { localStorage.setItem("atlas-session-v1", JSON.stringify({ user: res.user, token: sessionToken })); } catch { /* ignore */ }
+        }
+      })
+      .catch(() => { /* keep the stored session; data queries will surface errors */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const signIn = (u: SessionUser, token: string, message: string) => {
+    setSession({ user: u, token });
+    try { localStorage.setItem("atlas-session-v1", JSON.stringify({ user: u, token })); } catch { /* ignore */ }
+    setNotice(message);
+    const dest = intendedHash.current;
+    intendedHash.current = null;
+    window.location.hash = dest && dest !== "#/login" && dest !== "#/signup" && dest !== "#/welcome" ? dest : "#/";
+    setRoute(hashToRoute(window.location.hash));
+    window.scrollTo({ top: 0 });
+  };
+  const signOut = (dest: Route) => {
+    if (sessionToken) api.logOut({ sessionToken }).catch(() => { /* best-effort revoke */ });
+    setSession(null);
+    setProfileOpen(false);
+    setTutorOpen(false);
+    try { localStorage.removeItem("atlas-session-v1"); } catch { /* ignore */ }
+    intendedHash.current = null;
+    go(dest);
+  };
+  const guestLogin = useMutation({
+    mutationFn: () => api.guestLogin({}),
+    onSuccess: (res) => {
+      if (res.status === "ok" && res.user && res.sessionToken) signIn(res.user, res.sessionToken, res.message);
+      else setNotice(res.message);
+    },
+    onError: () => setNotice("Guest sign-in failed. Please try again."),
+  });
 
   useEffect(() => {
     const onHash = () => { setRoute(hashToRoute(window.location.hash)); window.scrollTo({ top: 0 }); };
@@ -112,15 +184,20 @@ export function App() {
     else window.location.hash = h;
   };
 
-  const progress = useQuery({ queryKey: ["progress"], queryFn: () => api.getProgress({}) });
+  const progress = useQuery({
+    queryKey: ["progress", user?.id],
+    queryFn: () => api.getProgress({ sessionToken }),
+    enabled: !!user,
+  });
   const done = useMemo(() => new Set(progress.data?.doneIds ?? []), [progress.data]);
 
   const toggle = useMutation({
-    mutationFn: (args: { conceptId: string; done: boolean }) => api.setProgress(args),
+    mutationFn: (args: { conceptId: string; done: boolean }) =>
+      api.setProgress({ sessionToken, ...args }),
     onMutate: async (args) => {
-      await queryClient.cancelQueries({ queryKey: ["progress"] });
-      const prev = queryClient.getQueryData<{ doneIds: string[] }>(["progress"]);
-      queryClient.setQueryData<{ doneIds: string[] }>(["progress"], (old) => {
+      await queryClient.cancelQueries({ queryKey: ["progress", user?.id] });
+      const prev = queryClient.getQueryData<{ doneIds: string[] }>(["progress", user?.id]);
+      queryClient.setQueryData<{ doneIds: string[] }>(["progress", user?.id], (old) => {
         const ids = new Set(old?.doneIds ?? []);
         if (args.done) ids.add(args.conceptId); else ids.delete(args.conceptId);
         return { doneIds: [...ids] };
@@ -128,11 +205,22 @@ export function App() {
       return { prev };
     },
     onError: (_e, _args, context) => {
-      if (context?.prev) queryClient.setQueryData(["progress"], context.prev);
+      if (context?.prev) queryClient.setQueryData(["progress", user?.id], context.prev);
       setNotice("Couldn't save your progress. Please try again.");
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["progress"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["progress", user?.id] }),
   });
+
+  // Redirect flow: logged out -> landing/login; logged in -> dashboard.
+  // A deep link opened while logged out is remembered and continued after
+  // sign-in.
+  const publicRoute = route.kind === "landing" || route.kind === "login" || route.kind === "signup";
+  useEffect(() => {
+    if (!user && !publicRoute) intendedHash.current = routeToHash(route);
+  }, [user, publicRoute, route]);
+  const screen: Route = user
+    ? (publicRoute ? { kind: "home" } : route)
+    : (publicRoute ? route : { kind: "landing" });
 
   const activeTrack: TrackId | null =
     route.kind === "track" || route.kind === "module" || route.kind === "quiz" ? route.track
@@ -144,18 +232,20 @@ export function App() {
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
       <header className="sticky top-0 z-30 bg-[var(--bg)]/92 backdrop-blur border-b border-[var(--border)] pt-safe">
         <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
-          <button type="button" aria-label="Go to dashboard home"
-            className="flex items-center gap-2.5 min-h-[44px] text-left" onClick={() => go({ kind: "home" })}>
+          <button type="button" aria-label={user ? "Go to dashboard home" : "Go to landing page"}
+            className="flex items-center gap-2.5 min-h-[44px] text-left"
+            onClick={() => go(user ? { kind: "home" } : { kind: "landing" })}>
             <span aria-hidden className="grid place-items-center w-9 h-9 rounded-[10px] bg-[var(--stage)] text-[var(--viz-line)] font-mono2 font-semibold text-sm">∑</span>
             <span className="leading-none">
               <span className="font-display font-semibold text-base sm:text-lg block whitespace-nowrap">Concept Atlas</span>
               <span className="hidden sm:block text-[11px] font-mono2 uppercase tracking-[0.14em] text-[var(--dim)]">AI &amp; ML, visualized</span>
             </span>
           </button>
+          {user ? (
           <nav aria-label="Tracks" className="ml-auto flex items-center gap-2">
-            <button type="button" aria-current={route.kind === "home" ? "page" : undefined}
+            <button type="button" aria-current={screen.kind === "home" ? "page" : undefined}
               className="hidden sm:block px-4 py-2 rounded-full font-medium min-h-[40px] border"
-              style={route.kind === "home"
+              style={screen.kind === "home"
                 ? { background: "var(--stage)", color: "#fff", borderColor: "transparent" }
                 : { borderColor: "var(--border)", color: "var(--dim)" }}
               onClick={() => go({ kind: "home" })}>Dashboard</button>
@@ -170,44 +260,116 @@ export function App() {
               </button>
             ))}
             <button type="button" onClick={() => setTutorOpen(true)}
-              className="px-3 sm:px-4 py-2 rounded-full font-semibold min-h-[40px] text-white card-hover"
+              className="hidden sm:block px-3 sm:px-4 py-2 rounded-full font-semibold min-h-[40px] text-white card-hover"
               style={{ background: "var(--stage)" }}>
-              ✦ <span className="hidden sm:inline">AI Tutor</span><span className="sm:hidden">Tutor</span>
+              ✦ AI Tutor
+            </button>
+            <div className="relative">
+              <button type="button" aria-haspopup="menu" aria-expanded={profileOpen}
+                aria-label={`Profile menu for ${user.name}`}
+                onClick={() => setProfileOpen((v) => !v)}
+                className="flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] min-h-[44px] card-hover">
+                <span aria-hidden className="grid place-items-center w-8 h-8 rounded-full text-white font-semibold text-sm"
+                  style={{ background: "var(--accent-ai)" }}>
+                  {user.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+                <span className="hidden md:block font-medium max-w-[140px] truncate">{user.name}</span>
+                <span aria-hidden className="text-[var(--dim)] text-xs">▾</span>
+              </button>
+              {profileOpen && (
+                <div role="menu" aria-label="Profile"
+                  className="absolute right-0 mt-2 w-[260px] rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl p-4 z-40">
+                  <p className="font-semibold leading-snug">{user.name}</p>
+                  <p className="text-sm text-[var(--dim)] break-all">{user.email}</p>
+                  <p className="font-mono2 text-[11px] uppercase tracking-[0.12em] text-[var(--dim)] mt-2">
+                    {user.provider === "guest" ? "Guest profile"
+                      : user.provider === "google-prototype" ? "Google profile (prototype)"
+                      : "Email profile (prototype)"}
+                  </p>
+                  <p className="text-xs text-[var(--dim)] leading-relaxed mt-2">
+                    Progress, quiz bests, tutor history and weak topics are tracked for this profile only.
+                  </p>
+                  <button type="button" role="menuitem" onClick={() => signOut({ kind: "login" })}
+                    className="mt-4 w-full px-4 py-3 rounded-full border-2 font-semibold min-h-[48px] card-hover bg-[var(--surface)]"
+                    style={{ borderColor: "var(--accent)", color: "var(--accent)" }}>
+                    Switch user
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => signOut({ kind: "landing" })}
+                    className="mt-2 w-full px-4 py-3 rounded-full bg-[var(--stage)] text-white font-semibold min-h-[48px] card-hover">
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
+          </nav>
+          ) : (
+          <nav aria-label="Account" className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={() => go({ kind: "login" })}
+              className="px-4 py-2.5 rounded-full font-semibold min-h-[44px] border border-[var(--border)] bg-[var(--surface)]">
+              Log in
+            </button>
+            <button type="button" onClick={() => go({ kind: "signup" })}
+              className="px-4 py-2.5 rounded-full font-semibold min-h-[44px] text-white card-hover"
+              style={{ background: "var(--accent)" }}>
+              Sign up
             </button>
           </nav>
+          )}
         </div>
       </header>
 
-      <main key={routeToHash(route)} className="page-enter max-w-[1240px] mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-20">
-        {notice && <p role="alert" className="mb-4 text-sm text-red-700 dark:text-red-300">{notice}</p>}
-        {route.kind === "home" && <Dashboard done={done} go={go} onTutor={() => setTutorOpen(true)} />}
-        {route.kind === "track" && <TrackPage track={route.track} done={done} go={go} onTutor={() => setTutorOpen(true)} />}
-        {route.kind === "quiz" && <QuizPage key={routeToHash(route)} track={route.track} initialSection={route.section} goHash={(h) => { window.location.hash = h; }} />}
-        {route.kind === "how" && <HowIndex goHash={(h) => { window.location.hash = h; }} />}
-        {route.kind === "howExplorer" && route.id === "neural-playground" && (
+      <main key={routeToHash(screen) + (user?.id ?? "anon")} className="page-enter max-w-[1240px] mx-auto px-4 sm:px-6 py-6 sm:py-10 pb-20">
+        {notice && (
+          <p role="status" className="mb-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 font-medium shadow-sm">
+            {notice}{" "}
+            <button type="button" onClick={() => setNotice("")} aria-label="Dismiss message"
+              className="underline underline-offset-2 text-[var(--dim)] font-normal ml-1">Dismiss</button>
+          </p>
+        )}
+        {screen.kind === "landing" && (
+          <LandingPage
+            onLogin={() => go({ kind: "login" })}
+            onSignup={() => go({ kind: "signup" })}
+            onGuest={() => guestLogin.mutate()}
+            guestBusy={guestLogin.isPending}
+            onSampleTopic={(id) => { intendedHash.current = `#/topic/${id}`; go({ kind: "login" }); }} />
+        )}
+        {(screen.kind === "login" || screen.kind === "signup") && (
+          <AuthScreen mode={screen.kind}
+            onMode={(m) => go({ kind: m })}
+            onSuccess={signIn}
+            onGuest={() => guestLogin.mutate()}
+            guestBusy={guestLogin.isPending}
+            onBack={() => go({ kind: "landing" })} />
+        )}
+        {user && screen.kind === "home" && <Dashboard sessionToken={sessionToken} done={done} go={go} onTutor={() => setTutorOpen(true)} />}
+        {user && screen.kind === "track" && <TrackPage track={screen.track} done={done} go={go} onTutor={() => setTutorOpen(true)} />}
+        {user && screen.kind === "quiz" && <QuizPage key={routeToHash(screen)} sessionToken={sessionToken} track={screen.track} initialSection={screen.section} goHash={(h) => { window.location.hash = h; }} />}
+        {user && screen.kind === "how" && <HowIndex goHash={(h) => { window.location.hash = h; }} />}
+        {user && screen.kind === "howExplorer" && screen.id === "neural-playground" && (
           <NeuralPlayground goHash={(h) => { window.location.hash = h; }} />
         )}
-        {route.kind === "howExplorer" && route.id !== "neural-playground" && (() => {
-          const explorer = EXPLORERS.find((e) => e.id === route.id);
+        {user && screen.kind === "howExplorer" && screen.id !== "neural-playground" && (() => {
+          const explorer = EXPLORERS.find((e) => e.id === screen.id);
           return explorer ? <HowExplorer explorer={explorer} goHash={(h) => { window.location.hash = h; }} /> : <p>Explorer not found.</p>;
         })()}
-        {route.kind === "module" && <ModulePage track={route.track} moduleId={route.moduleId} done={done} go={go} />}
-        {route.kind === "topic" && (() => {
-          const concept = CONCEPT_BY_ID.get(route.id);
+        {user && screen.kind === "module" && <ModulePage track={screen.track} moduleId={screen.moduleId} done={done} go={go} />}
+        {user && screen.kind === "topic" && (() => {
+          const concept = CONCEPT_BY_ID.get(screen.id);
           if (!concept) return <p>Subtopic not found.</p>;
-          return <TopicPage concept={concept} done={done.has(concept.id)} go={go}
+          return <TopicPage sessionToken={sessionToken} concept={concept} done={done.has(concept.id)} go={go}
             onToggle={(d) => toggle.mutate({ conceptId: concept.id, done: d })} />;
         })()}
       </main>
 
-      <button type="button" onClick={() => setTutorOpen(true)} aria-label="Open AI tutor"
+      {user && <button type="button" onClick={() => setTutorOpen(true)} aria-label="Open AI tutor"
         className="fixed right-4 bottom-safe-offset-4 z-40 px-5 py-3.5 rounded-full text-white font-semibold shadow-2xl min-h-[52px] card-hover"
         style={{ background: activeTrack === "AI" ? "var(--accent-ai)" : "var(--accent)" }}>
         ✦ Ask AI Tutor
-      </button>
-      <TutorPanel open={tutorOpen} onClose={() => setTutorOpen(false)} done={done}
+      </button>}
+      {user && <TutorPanel sessionToken={sessionToken} open={tutorOpen} onClose={() => setTutorOpen(false)} done={done}
         goHash={(h) => { window.location.hash = h; }}
-        context={tutorContext(route)} />
+        context={tutorContext(screen)} />}
     </div>
   );
 }
@@ -395,7 +557,7 @@ function TrackMiniViz({ track }: { track: TrackId }) {
 
 /* ---------------- SCREEN 1: dashboard (intro + ML card + AI card only) ---------------- */
 
-function Dashboard({ done, go, onTutor }: { done: Set<string>; go: (r: Route) => void; onTutor: () => void }) {
+function Dashboard({ sessionToken, done, go, onTutor }: { sessionToken: string; done: Set<string>; go: (r: Route) => void; onTutor: () => void }) {
   const totalDone = ALL_CONCEPTS.filter((c) => done.has(c.id)).length;
   const nextUp = Object.values(CONTENT).map((c) => CONCEPT_BY_ID.get(c.id)).find((c) => c && !done.has(c.id));
   return (
@@ -484,7 +646,7 @@ function Dashboard({ done, go, onTutor }: { done: Set<string>; go: (r: Route) =>
         })}
       </div>
 
-      <WeakTopicsSection go={go} onTutor={onTutor} />
+      <WeakTopicsSection sessionToken={sessionToken} go={go} onTutor={onTutor} />
 
       <section className="mt-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -582,8 +744,8 @@ function Dashboard({ done, go, onTutor }: { done: Set<string>; go: (r: Route) =>
 
 /* ---------------- weak topics (quiz mistakes + repeated tutor doubts) ---------------- */
 
-function WeakTopicsSection({ go, onTutor }: { go: (r: Route) => void; onTutor: () => void }) {
-  const weakQuery = useQuery({ queryKey: ["weak-topics"], queryFn: () => api.getWeakTopics({}) });
+function WeakTopicsSection({ sessionToken, go, onTutor }: { sessionToken: string; go: (r: Route) => void; onTutor: () => void }) {
+  const weakQuery = useQuery({ queryKey: ["weak-topics", sessionToken], queryFn: () => api.getWeakTopics({ sessionToken }) });
   const items = (weakQuery.data?.items ?? [])
     .map((w) => ({ ...w, concept: CONCEPT_BY_ID.get(w.topicId) }))
     .filter((w) => w.concept);
@@ -851,7 +1013,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function QuizBlock({ content }: { content: ConceptContent }) {
+function QuizBlock({ sessionToken, content }: { sessionToken: string; content: ConceptContent }) {
   const [picked, setPicked] = useState<number | null>(null);
   const queryClient = useQueryClient();
   const { quiz } = content;
@@ -860,7 +1022,7 @@ function QuizBlock({ content }: { content: ConceptContent }) {
     setPicked(i);
     const concept = CONCEPT_BY_ID.get(content.id);
     if (concept) {
-      api.recordQuizAnswer({ topicId: concept.id, track: concept.track, correct: i === quiz.answer })
+      api.recordQuizAnswer({ sessionToken, topicId: concept.id, track: concept.track, correct: i === quiz.answer })
         .then(() => queryClient.invalidateQueries({ queryKey: ["weak-topics"] }))
         .catch(() => { /* tracking is best-effort */ });
     }
@@ -894,8 +1056,8 @@ function QuizBlock({ content }: { content: ConceptContent }) {
   );
 }
 
-function TopicPage({ concept, done, onToggle, go }: {
-  concept: Concept; done: boolean; onToggle: (d: boolean) => void; go: (r: Route) => void;
+function TopicPage({ sessionToken, concept, done, onToggle, go }: {
+  sessionToken: string; concept: Concept; done: boolean; onToggle: (d: boolean) => void; go: (r: Route) => void;
 }) {
   const canonical = CANONICAL[concept.id];
   const content = canonical ? CONTENT[canonical] : undefined;
@@ -993,7 +1155,7 @@ function TopicPage({ concept, done, onToggle, go }: {
             </div>
           </Section>
 
-          <Section title="Mini quiz"><QuizBlock key={content.id} content={content} /></Section>
+          <Section title="Mini quiz"><QuizBlock key={content.id} sessionToken={sessionToken} content={content} /></Section>
         </>
       ) : (
         <div className="mt-7 rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8">

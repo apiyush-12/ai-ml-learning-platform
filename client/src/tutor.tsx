@@ -78,8 +78,8 @@ function loadStoredSize(): { size: TutorSize | null; expanded: boolean } {
   return { size: null, expanded: false };
 }
 
-export function TutorPanel({ open, onClose, context, done, goHash }: {
-  open: boolean; onClose: () => void; context: TutorContext;
+export function TutorPanel({ sessionToken, open, onClose, context, done, goHash }: {
+  sessionToken: string; open: boolean; onClose: () => void; context: TutorContext;
   done: Set<string>; goHash: (h: string) => void;
 }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -115,11 +115,11 @@ export function TutorPanel({ open, onClose, context, done, goHash }: {
     } catch { /* best-effort */ }
   }, [panelSize, expanded]);
   const queryClient = useQueryClient();
-  const historyQuery = useQuery({ queryKey: ["tutor-history"], queryFn: () => api.getTutorHistory({}), enabled: open });
-  const weakQuery = useQuery({ queryKey: ["weak-topics"], queryFn: () => api.getWeakTopics({}), enabled: open });
+  const historyQuery = useQuery({ queryKey: ["tutor-history", sessionToken], queryFn: () => api.getTutorHistory({ sessionToken }), enabled: open });
+  const weakQuery = useQuery({ queryKey: ["weak-topics", sessionToken], queryFn: () => api.getWeakTopics({ sessionToken }), enabled: open });
   const history = historyQuery.data?.items ?? [];
   const clearHistory = useMutation({
-    mutationFn: () => api.clearTutorHistory({}),
+    mutationFn: () => api.clearTutorHistory({ sessionToken }),
     onSuccess: () => {
       setConfirmClear(false);
       queryClient.invalidateQueries({ queryKey: ["tutor-history"] });
@@ -128,7 +128,7 @@ export function TutorPanel({ open, onClose, context, done, goHash }: {
   });
   const saveHistory = (question: string, answer: string, topicId: string | null) => {
     const t = topicId ? CONCEPT_BY_ID.get(topicId)?.track ?? context.track : context.track;
-    api.saveTutorHistory({ question, answer: answer.slice(0, 4000), topicId, track: t })
+    api.saveTutorHistory({ sessionToken, question, answer: answer.slice(0, 4000), topicId, track: t })
       .then(() => {
         queryClient.invalidateQueries({ queryKey: ["tutor-history"] });
         queryClient.invalidateQueries({ queryKey: ["weak-topics"] });
@@ -484,7 +484,7 @@ export function TutorPanel({ open, onClose, context, done, goHash }: {
                           onClick={() => {
                             setQuizPicked((prev) => new Map(prev).set(i, oi));
                             const qc = CONCEPT_BY_ID.get(m.quiz!.topicId);
-                            if (qc) api.recordQuizAnswer({ topicId: qc.id, track: qc.track, correct: oi === m.quiz!.answer })
+                            if (qc) api.recordQuizAnswer({ sessionToken, topicId: qc.id, track: qc.track, correct: oi === m.quiz!.answer })
                               .then(() => queryClient.invalidateQueries({ queryKey: ["weak-topics"] }))
                               .catch(() => { /* tracking is best-effort */ });
                           }}
