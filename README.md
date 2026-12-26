@@ -6,14 +6,14 @@ Built by **Piyush Kumar** ([@apiyush-12](https://github.com/apiyush-12)).
 
 ## Highlights
 
-- **488 of 628 concepts are fully interactive** so far — **252 Machine Learning** + **236 Artificial Intelligence** — each with details, examples, and its own visualization. The concept map is now **frozen at 628**: the remaining 140 mapped concepts (61 ML + 79 AI) will be built in batches with no further expansion of the map.
+- **498 of 628 concepts are fully interactive** so far — **257 Machine Learning** + **241 Artificial Intelligence** — each with details, examples, and its own visualization. The concept map is **frozen at 628**: the remaining 130 mapped concepts (56 ML + 74 AI) will be built in batches with no further expansion of the map.
 - **Two separate tracks:** Machine Learning and Artificial Intelligence are kept apart end to end — separate dashboards, sections, topic pages, and quizzes — so classical ML never gets mixed up with LLMs and agents.
 - **Structured navigation:** Dashboard → Track (ML / AI) → Section → Subtopics → a single focused topic page, with breadcrumbs so you always know where you are in the map.
 - **Animated, hand-rolled SVG visualizations:** every built topic renders its mechanism live — gradient descent rolling downhill, attention weights lighting up, a Kalman filter tracking a noisy signal, MoE routers balancing experts, PPO clipping its objective — driven by real computed values, not canned animations.
-- **Separate quizzes per track:** a 240-question bank for ML and a 240-question bank for AI, with best-score tracking per track.
+- **Separate quizzes per track:** a 250-question bank for ML and a 250-question bank for AI, with best-score tracking per track.
 - **AI tutor:** ask doubts from anywhere in the app (resizable/expandable panel). Answers are grounded in the platform's own course content. Your doubt history is saved, and topics you repeatedly ask about — or get wrong in quizzes — surface as **weak topics** on the dashboard for revision.
 - **How Things Work:** 14 architecture explorers (6 ML + 8 AI) with 3D-style layered diagrams — zoom, rotate, hover/click a layer to pop it out, and an explode slider to pull the whole stack apart.
-- **Landing page + login/signup:** logged-out visitors land on a marketing page (live 488/628 stats, track cards, How Things Work preview, sample topics) and sign in before the dashboard — email/password, a clearly-labeled Google-prototype profile, or a shared guest profile. Successful sign-in redirects to the dashboard; deep links opened while logged out continue after sign-in.
+- **Landing page + login/signup:** logged-out visitors land on a marketing page (live 498/628 stats, track cards, How Things Work preview, sample topics) and sign in before the dashboard — email/password, a clearly-labeled Google-prototype profile, or a shared guest profile. Successful sign-in redirects to the dashboard; deep links opened while logged out continue after sign-in.
 - **Per-user tracking:** every learner profile keeps its own progress %, quiz bests/attempts, tutor history, and weak topics, isolated server-side by session. Switch user or log out from the dashboard header; the session is remembered across reloads. Pre-auth data was migrated to the owner's profile.
 - **Progress tracking:** mark concepts done and watch per-section and per-track progress fill up; progress, quiz bests, tutor history, and quiz attempts persist in SQLite, scoped per user.
 
@@ -25,7 +25,7 @@ Built by **Piyush Kumar** ([@apiyush-12](https://github.com/apiyush-12)).
 
 **Artificial Intelligence track** — AI Foundations · Neural Networks · CNN & Sequence Models · Tokens & Language Input · Transformer Architecture · LLM Training · Generation & Inference · Embeddings, Vector Search & RAG · AI Agents & Agentic AI · Multimodal, Vision & Speech AI · Reinforcement Learning · Responsible AI.
 
-Latest batch (batch 24) added classic reinforcement-learning ML (new ML-13 section) — REINFORCE Policy Gradient, Actor-Critic (A2C), DQN & Experience Replay, TD Learning & SARSA, and Exploration Strategies in RL — and agents AI — Reflexion & Self-Reflection, Agent Memory Architectures, Multi-Agent Debate, Tool Learning (Toolformer), and Agent Evaluation & Benchmarks. Batch 24 also froze the concept map at 628 concepts: future batches build only the remaining 140 already-mapped concepts (61 ML + 79 AI), with no new additions. Earlier batches covered forecasting (Holt-Winters, VAR, GARCH), advanced RAG (HyDE, Self-RAG, CRAG, RAPTOR), SAM/flat minima/double descent, curriculum learning, model soups, ICA/NMF/Factor Analysis, MC Dropout and deep ensembles, BatchNorm vs LayerNorm, Mixup/CutMix, Focal Loss, PPO/GRPO alignment, HDBSCAN, Kalman filters, beam search, prompt caching, MoE routing, and attention variants.
+Latest batch (batch 25) built foundations from the frozen map — ML: What is Machine Learning, Traditional Programming vs ML, Supervised Learning, Unsupervised Learning, and Regression vs Classification; AI: What is Artificial Intelligence, AI vs ML vs Deep Learning vs Generative AI, Narrow AI vs General AI, Classical AI Search (BFS/DFS), and A* Search & Heuristic. No new concepts were added: the map stays frozen at 628, with 130 remaining (56 ML + 74 AI). Batch 24 added classic reinforcement-learning ML (REINFORCE, Actor-Critic, DQN, TD/SARSA, Exploration Strategies) and agents AI (Reflexion, Agent Memory, Multi-Agent Debate, Toolformer, Agent Evaluation), and froze the map. Earlier batches covered forecasting (Holt-Winters, VAR, GARCH), advanced RAG (HyDE, Self-RAG, CRAG, RAPTOR), SAM/flat minima/double descent, curriculum learning, model soups, ICA/NMF/Factor Analysis, MC Dropout and deep ensembles, BatchNorm vs LayerNorm, Mixup/CutMix, Focal Loss, PPO/GRPO alignment, HDBSCAN, Kalman filters, beam search, prompt caching, MoE routing, and attention variants.
 
 ## Tech stack
 
@@ -70,7 +70,7 @@ Latest batch (batch 24) added classic reinforcement-learning ML (new ML-13 secti
 └── space.json                # hosted-runtime manifest
 ```
 
-Content and visualizations are organized **by build batch** (`content.ts` … `content24.ts`, `viz.tsx` … `viz24.tsx`): each batch added 10 concepts (5 ML + 5 AI) with their content and visualizations together.
+Content and visualizations are organized **by build batch** (`content.ts` … `content25.ts`, `viz.tsx` … `viz25.tsx`): each batch added 10 concepts (5 ML + 5 AI) with their content and visualizations together.
 
 ## Running locally
 
@@ -81,7 +81,7 @@ Content and visualizations are organized **by build batch** (`content.ts` … `c
 > - **AI tutor:** the `askTutor` action calls hosted inference (`ctx.inference.complete`). Standalone, you would point it at your own LLM provider and supply your own API key via environment variables. No API keys or secrets are included in this repository.
 > - **Action transport:** the client posts typed actions to the host; standalone, you need a small HTTP server that routes those action names to the handlers in `server/src/actions.ts`.
 >
-> Everything else — all 488 concept pages, visualizations, quizzes, and explorers — is self-contained React/TypeScript with no external data dependencies.
+> Everything else — all 498 concept pages, visualizations, quizzes, and explorers — is self-contained React/TypeScript with no external data dependencies.
 
 With those pieces provided (or inside the hosted runtime), the workflow is:
 
@@ -100,7 +100,7 @@ Environment variables: none are required by the app code itself in the hosted ru
 
 ## Roadmap
 
-- [ ] Finish the remaining 140 mapped concepts (61 ML + 79 AI, continuing the 10-per-batch cadence) to reach full 628/628 interactive coverage — the concept map is frozen at 628, so no new concepts will be added
+- [ ] Finish the remaining 130 mapped concepts (56 ML + 74 AI, continuing the 10-per-batch cadence) to reach full 628/628 interactive coverage — the concept map is frozen at 628, so no new concepts will be added
 - [x] Landing page + login/signup with per-user progress tracking (hosted prototype auth: local profiles, hashed passwords, server sessions — see honest note above)
 - [ ] Production deployment (Next.js standalone build with MongoDB Atlas/PostgreSQL and real Google OAuth + email verification replacing the prototype auth)
 - [ ] More How Things Work explorers and deeper playgrounds
