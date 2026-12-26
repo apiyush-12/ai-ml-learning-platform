@@ -132,11 +132,18 @@ function ensureIndexes(db: Db): Promise<void> {
 // (extractive engine in platform/tutor-engine.ts). If OPENAI_API_KEY or
 // GEMINI_API_KEY is set, an LLM may generate instead, grounded on the same
 // retrieved snippets; any LLM failure falls back to the extractive answer.
+type LlmResult = { text: string; source: "gemini" | "openai"; model: string };
+
+function envKey(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
 async function llmAnswer(
   question: string,
   topicTitle: string | null | undefined,
   grounded: TutorAnswer,
-): Promise<string | null> {
+): Promise<LlmResult | null> {
   const system =
     "You are the tutor inside Concept Atlas, an AI & ML learning platform. " +
     "Answer ONLY from the course content supplied by the user. If the content does not cover the question, " +
@@ -150,16 +157,18 @@ async function llmAnswer(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
-    if (process.env.OPENAI_API_KEY) {
+    const openaiKey = envKey("OPENAI_API_KEY");
+    if (openaiKey) {
+      const model = envKey("OPENAI_MODEL") || "gpt-4o-mini";
       const res = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+          Authorization: `Bearer ${openaiKey}`,
         },
         body: JSON.stringify({
-          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+          model,
           temperature: 0.2,
           max_tokens: 500,
           messages: [
@@ -169,44 +178,57 @@ async function llmAnswer(
         }),
       });
       if (!res.ok) {
-        console.error(`askTutor: OpenAI responded ${res.status}; using extractive answer`);
+        const detail = (await res.text().catch(() => "")).slice(0, 300);
+        console.error(`askTutor: OpenAI ${model} responded ${res.status}: ${detail}; using extractive answer`);
         return null;
       }
       const data = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
-      return data.choices?.[0]?.message?.content?.trim() || null;
+      const text = data.choices?.[0]?.message?.content?.trim();
+      return text ? { text, source: "openai", model } : null;
     }
-    if (process.env.GEMINI_API_KEY) {
-      const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          signal: controller.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": process.env.GEMINI_API_KEY,
+    const geminiKey = envKey("GEMINI_API_KEY");
+    if (geminiKey) {
+      // Model names retire over time; try current defaults in order.
+      const configured = envKey("GEMINI_MODEL");
+      const models = configured
+        ? [configured]
+        : ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"];
+      for (const model of models) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": geminiKey,
+            },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: system }] },
+              contents: [{ role: "user", parts: [{ text: user }] }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
+            }),
           },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: "user", parts: [{ text: user }] }],
-            generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
-          }),
-        },
-      );
-      if (!res.ok) {
-        console.error(`askTutor: Gemini responded ${res.status}; using extractive answer`);
-        return null;
+        );
+        if (!res.ok) {
+          const detail = (await res.text().catch(() => "")).slice(0, 300);
+          console.error(`askTutor: Gemini ${model} responded ${res.status}: ${detail}`);
+          continue;
+        }
+        const data = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = data.candidates?.[0]?.content?.parts
+          ?.map((part) => part.text ?? "")
+          .join("")
+          .trim();
+        if (text) return { text, source: "gemini", model };
+        console.error(`askTutor: Gemini ${model} returned no text`);
       }
-      const data = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = data.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? "")
-        .join("")
-        .trim();
-      return text || null;
+      console.error("askTutor: all Gemini models failed; using extractive answer");
+      return null;
     }
     return null;
   } catch (err) {
@@ -219,14 +241,26 @@ async function llmAnswer(
 
 async function askTutor(
   args: z.infer<(typeof schemas)["askTutor"]>,
-): Promise<{ answer: string; links: TutorAnswer["links"] }> {
+): Promise<{
+  answer: string;
+  links: TutorAnswer["links"];
+  source: "gemini" | "openai" | "content";
+  model?: string;
+}> {
   const grounded = answerFromContent(args.question, args.topicId ?? null);
   // Only spend an LLM call when retrieval actually found course content.
-  if (grounded.context && (process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY)) {
+  if (grounded.context && (envKey("OPENAI_API_KEY") || envKey("GEMINI_API_KEY"))) {
     const generated = await llmAnswer(args.question, args.topicTitle, grounded);
-    if (generated) return { answer: generated, links: grounded.links };
+    if (generated) {
+      return {
+        answer: generated.text,
+        links: grounded.links,
+        source: generated.source,
+        model: generated.model,
+      };
+    }
   }
-  return { answer: grounded.answer, links: grounded.links };
+  return { answer: grounded.answer, links: grounded.links, source: "content" };
 }
 
 // ---------------------------------------------------------------------------
