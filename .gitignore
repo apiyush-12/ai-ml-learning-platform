@@ -1,0 +1,35 @@
+# dependencies
+node_modules/
+.bun-cache/
+
+# build output
+dist/
+client/dist/
+server/dist/
+.space-build/
+.space-build-cloudflare/
+.space-build-cvm/
+*.tsbuildinfo
+.tsbuildinfo*
+
+# environment & secrets
+.env
+.env.*
+!.env.example
+
+# local databases / learner data
+*.db
+*.db-shm
+*.db-wal
+app.db
+app.db-shm
+app.db-wal
+
+# logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# editor files
+.vscode/
+.idea/

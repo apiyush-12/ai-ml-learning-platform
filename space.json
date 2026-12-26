@@ -1,0 +1,8 @@
+{
+  "description": "A structured learning platform containing all Artificial Intelligence and Machine Learning topics separately, where each atomic concept has details, examples, and an interactive visualization.",
+  "entry": "client/dist/index.html",
+  "name": "AI and ML Learning Platform",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "ai-and-ml-learning-platform"
+}
