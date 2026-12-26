@@ -1,7 +1,5 @@
 {
-  "name": "ai-and-ml-learning-platform",
-  "description": "Interactive AI & ML learning platform: 444 atomic concepts with animated visualizations, quizzes, an AI tutor, and How Things Work explorers.",
-  "author": "Piyush Kumar",
+  "name": "hatch-ts-space-ai-and-ml-learning-platform",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.3.10",

@@ -6,11 +6,11 @@ Built by **Piyush Kumar** ([@apiyush-12](https://github.com/apiyush-12)).
 
 ## Highlights
 
-- **444 of 591 concepts are fully interactive** so far — **232 Machine Learning** + **212 Artificial Intelligence** — each with details, examples, and its own visualization. The remaining concepts are already mapped in the curriculum and are being built in batches.
+- **454 of 599 concepts are fully interactive** so far — **237 Machine Learning** + **217 Artificial Intelligence** — each with details, examples, and its own visualization. The remaining concepts are already mapped in the curriculum and are being built in batches.
 - **Two separate tracks:** Machine Learning and Artificial Intelligence are kept apart end to end — separate dashboards, sections, topic pages, and quizzes — so classical ML never gets mixed up with LLMs and agents.
 - **Structured navigation:** Dashboard → Track (ML / AI) → Section → Subtopics → a single focused topic page, with breadcrumbs so you always know where you are in the map.
 - **Animated, hand-rolled SVG visualizations:** every built topic renders its mechanism live — gradient descent rolling downhill, attention weights lighting up, a Kalman filter tracking a noisy signal, MoE routers balancing experts, PPO clipping its objective — driven by real computed values, not canned animations.
-- **Separate quizzes per track:** a 200-question bank for ML and a 200-question bank for AI, with best-score tracking per track.
+- **Separate quizzes per track:** a 210-question bank for ML and a 210-question bank for AI, with best-score tracking per track.
 - **AI tutor:** ask doubts from anywhere in the app (resizable/expandable panel). Answers are grounded in the platform's own course content. Your doubt history is saved, and topics you repeatedly ask about — or get wrong in quizzes — surface as **weak topics** on the dashboard for revision.
 - **How Things Work:** 14 architecture explorers (6 ML + 8 AI) with 3D-style layered diagrams — zoom, rotate, hover/click a layer to pop it out, and an explode slider to pull the whole stack apart.
 - **Progress tracking:** mark concepts done and watch per-section and per-track progress fill up; progress, quiz bests, tutor history, and quiz attempts persist in SQLite.
@@ -21,7 +21,7 @@ Built by **Piyush Kumar** ([@apiyush-12](https://github.com/apiyush-12)).
 
 **Artificial Intelligence track** — AI Foundations · Neural Networks · CNN & Sequence Models · Tokens & Language Input · Transformer Architecture · LLM Training · Generation & Inference · Embeddings, Vector Search & RAG · AI Agents & Agentic AI · Multimodal, Vision & Speech AI · Reinforcement Learning · Responsible AI.
 
-Recent batches covered topics such as BatchNorm vs LayerNorm, Mixup/CutMix, Focal Loss, PPO/GRPO alignment, HDBSCAN, Kalman filters, beam search, prompt caching, MoE routing (expert-choice, load balancing, Switch, router z-loss), and attention variants (sliding window, linear, sparse, ring, cross-attention).
+Latest batch (batch 21) added latent-structure and kernel-regression ML — Independent Component Analysis (ICA), Non-negative Matrix Factorization (NMF), Factor Analysis, Linear Discriminant Analysis (LDA classifier), Kernel Ridge Regression & SVR — and uncertainty & reliability AI — MC Dropout, Deep Ensembles, Bayesian Neural Networks, Evidential Deep Learning, and Selective Prediction & Abstention. Earlier batches covered BatchNorm vs LayerNorm, Mixup/CutMix, Focal Loss, PPO/GRPO alignment, HDBSCAN, Kalman filters, beam search, prompt caching, MoE routing, and attention variants.
 
 ## Tech stack
 
@@ -49,7 +49,7 @@ Recent batches covered topics such as BatchNorm vs LayerNorm, Mixup/CutMix, Foca
 │       ├── api.ts            # typed RPC client for server actions
 │       ├── theme.css         # design tokens, animations, dark mode
 │       ├── data/
-│       │   ├── concepts.ts   # the full 591-concept curriculum map
+│       │   ├── concepts.ts   # the full 599-concept curriculum map
 │       │   └── content*.ts   # per-batch topic content (explanations, examples)
 │       ├── viz*.tsx          # per-batch interactive visualizations
 │       ├── quiz.tsx          # ML / AI quiz banks and quiz UI
@@ -65,7 +65,7 @@ Recent batches covered topics such as BatchNorm vs LayerNorm, Mixup/CutMix, Foca
 └── space.json                # hosted-runtime manifest
 ```
 
-Content and visualizations are organized **by build batch** (`content.ts` … `content20.ts`, `viz.tsx` … `viz20.tsx`): each batch added 10 concepts (5 ML + 5 AI) with their content and visualizations together.
+Content and visualizations are organized **by build batch** (`content.ts` … `content21.ts`, `viz.tsx` … `viz21.tsx`): each batch added 10 concepts (5 ML + 5 AI) with their content and visualizations together.
 
 ## Running locally
 
@@ -76,7 +76,7 @@ Content and visualizations are organized **by build batch** (`content.ts` … `c
 > - **AI tutor:** the `askTutor` action calls hosted inference (`ctx.inference.complete`). Standalone, you would point it at your own LLM provider and supply your own API key via environment variables. No API keys or secrets are included in this repository.
 > - **Action transport:** the client posts typed actions to the host; standalone, you need a small HTTP server that routes those action names to the handlers in `server/src/actions.ts`.
 >
-> Everything else — all 444 concept pages, visualizations, quizzes, and explorers — is self-contained React/TypeScript with no external data dependencies.
+> Everything else — all 454 concept pages, visualizations, quizzes, and explorers — is self-contained React/TypeScript with no external data dependencies.
 
 With those pieces provided (or inside the hosted runtime), the workflow is:
 
@@ -95,7 +95,7 @@ Environment variables: none are required by the app code itself in the hosted ru
 
 ## Roadmap
 
-- [ ] Finish the remaining ~147 mapped concepts (continuing the 10-per-batch cadence) to reach full 591/591 interactive coverage
+- [ ] Finish the remaining ~145 mapped concepts (continuing the 10-per-batch cadence) to reach full 599/599 interactive coverage
 - [ ] Landing page + login/signup (Google or verified email) with per-user progress tracking
 - [ ] Production deployment (Next.js-style standalone build with a hosted Postgres/MongoDB and real OAuth/email verification)
 - [ ] More How Things Work explorers and deeper playgrounds
