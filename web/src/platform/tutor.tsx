@@ -1,14 +1,15 @@
 "use client";
 
 // Platform AI Tutor: answers doubts grounded in this platform's own course
-// content. Retrieval searches the concept registry + built topic content;
-// the answer is generated server-side (ctx.inference) from those snippets
-// only, with a local grounded fallback if generation is unavailable.
+// content. The server answers with an extractive engine over the bundled
+// topics (no LLM API key required; an LLM is used only if a key is set).
+// If the request itself fails, the same engine runs locally as fallback.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { ALL_CONCEPTS, CONCEPT_BY_ID, MODULE_BY_ID, type TrackId } from "./data/concepts";
 import { CANONICAL, CONTENT } from "./data/content";
+import { answerFromContent } from "./tutor-engine";
 
 export interface TutorContext {
   track: TrackId | null;
@@ -44,18 +45,6 @@ function retrieve(question: string, ctxTopicId: string | null) {
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 2);
 
   return { scored, upcoming };
-}
-
-function contextText(scored: ReturnType<typeof retrieve>["scored"]): string {
-  return scored.map(({ c, concept }) => [
-    `TOPIC: ${concept?.title} (${concept?.moduleId})`,
-    `Summary: ${c.tagline}`,
-    ...c.intuition,
-    `Dry run: ${c.dryRun.join(" ")}`,
-    `Math: ${c.math.join(" ; ")}`,
-    `Example: ${c.example}`,
-    `Common mistakes: ${c.mistakes.join(" ")}`,
-  ].join("\n")).join("\n\n---\n\n").slice(0, 5800);
 }
 
 // Panel size is remembered across pages and sessions so the chat opens at
@@ -219,34 +208,23 @@ export function TutorPanel({ sessionToken, open, onClose, context, done, goHash 
   const askDoubt = async (question: string) => {
     push({ role: "user", text: question });
     setBusy(true);
-    const { scored, upcoming } = retrieve(question, context.topicId);
-    const links = scored.map(({ c, concept }) => ({ id: c.id, title: concept?.title ?? c.id }));
+    const { scored } = retrieve(question, context.topicId);
     const doubtTopicId = scored[0]?.c.id ?? (context.topicId ? CANONICAL[context.topicId] ?? context.topicId : null);
     let answerText = "";
-    let answerLinks = links;
+    let answerLinks: { id: string; title: string }[] = [];
     try {
       const res = await api.askTutor({
         question,
-        context: contextText(scored),
         topicTitle: topic?.title,
+        topicId: context.topicId,
       });
       answerText = res.answer;
-      if (scored.length === 0 && upcoming.length > 0) {
-        answerText += `\n\nThat exact subtopic isn't built yet — it's in the map as an upcoming page: ${upcoming.map((u) => u.c.title).join(", ")}. Open it below to see where it sits in the learning order.`;
-      }
-      answerLinks = [...links, ...upcoming.map((u) => ({ id: u.c.id, title: `${u.c.title} (upcoming)` }))];
+      answerLinks = res.links ?? scored.map(({ c, concept }) => ({ id: c.id, title: concept?.title ?? c.id }));
     } catch {
-      // Local grounded fallback straight from course content.
-      if (scored.length > 0) {
-        const top = scored[0] as typeof scored[number];
-        answerText = `From the “${top.concept?.title}” topic: ${top.c.tagline} ${top.c.intuition[0] ?? ""}`;
-      } else if (upcoming.length > 0) {
-        answerText = `That subtopic (${upcoming.map((u) => u.c.title).join(", ")}) is in the concept map but its interactive page is still upcoming, so I don't have course content to answer from yet. Open it below to see its place in the order.`;
-        answerLinks = upcoming.map((u) => ({ id: u.c.id, title: `${u.c.title} (upcoming)` }));
-      } else {
-        answerText = "I couldn't match that to any built topic in the platform yet. Try naming the concept (e.g. “temperature”, “entropy”, “backpropagation”) or open a topic page and ask from there.";
-        answerLinks = [];
-      }
+      // Offline/request failure: same extractive engine, run locally.
+      const local = answerFromContent(question, context.topicId);
+      answerText = local.answer;
+      answerLinks = local.links;
     } finally { setBusy(false); }
     push({ role: "tutor", text: answerText, links: answerLinks });
     saveHistory(question, answerText, doubtTopicId);

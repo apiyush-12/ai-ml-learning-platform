@@ -128,10 +128,13 @@ custom domain or local dev (`http://localhost:3000`), no trailing slash.
 reads `AUTH_URL`; set `NEXTAUTH_URL` to the same value only if some other
 tooling asks for it.
 
-Optional tutor: set `OPENAI_API_KEY` (from
-[platform.openai.com](https://platform.openai.com) → API keys) to enable
-generated tutor answers, and `OPENAI_MODEL` to override the default
-`gpt-4o-mini`.
+The AI tutor answers from the platform's own course content with **no API
+key required** (extractive engine over the bundled topics). Optionally set
+`OPENAI_API_KEY` (from [platform.openai.com](https://platform.openai.com) →
+API keys) or `GEMINI_API_KEY` to have an LLM generate the answer instead,
+grounded on the same retrieved content, with automatic fallback to the
+extractive answer on any error. `OPENAI_MODEL` / `GEMINI_MODEL` override
+the defaults (`gpt-4o-mini` / `gemini-2.0-flash`).
 
 ### c) Optional upgrade: MongoDB Atlas → `MONGODB_URI`
 
@@ -199,7 +202,8 @@ tokens in MongoDB.
    | `MONGODB_URI` | optional, Atlas string from step (c) |
    | `AUTH_URL` | optional — Auth.js infers it on Vercel; set for custom domains |
    | `NEXTAUTH_URL` | optional, same as `AUTH_URL` |
-   | `OPENAI_API_KEY` / `OPENAI_MODEL` | optional, tutor only |
+   | `OPENAI_API_KEY` / `OPENAI_MODEL` | optional, tutor generation only |
+   | `GEMINI_API_KEY` / `GEMINI_MODEL` | optional alternative to OpenAI for tutor generation |
 
 3. Deploy. Then, with the real production domain:
    - add `https://YOUR-DOMAIN/api/auth/callback/google` to the Google OAuth
@@ -216,8 +220,8 @@ tokens in MongoDB.
          out and back in — **progress, quiz best, and tutor history persist**.
    - [ ] Sign in as a **second user** (different Google account or email) and
          confirm they see none of the first user's progress or history.
-   - [ ] With `OPENAI_API_KEY` unset, the tutor replies that it is not
-         configured rather than inventing an answer.
+   - [ ] With no LLM key set, the tutor still answers from course content
+         (try “How does RAG retrieval work with cosine similarity?”).
 
 ## Security notes
 

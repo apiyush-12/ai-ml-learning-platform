@@ -13,6 +13,7 @@ import type { Db, ObjectId } from "mongodb";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/mongodb";
 import { authConfigured, mongoConfigured } from "@/lib/env";
+import { answerFromContent, type TutorAnswer } from "@/platform/tutor-engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,8 +49,11 @@ const schemas = {
   getWeakTopics: z.object({}),
   askTutor: z.object({
     question: z.string().min(1).max(500),
-    context: z.string().max(6000),
+    // Legacy client-supplied context: accepted for compatibility but not
+    // trusted — retrieval runs server-side over the bundled course content.
+    context: z.string().max(6000).optional(),
     topicTitle: z.string().max(200).nullish(),
+    topicId: topicId.nullish(),
   }),
 } as const;
 
@@ -124,62 +128,105 @@ function ensureIndexes(db: Db): Promise<void> {
 // AI tutor
 // ---------------------------------------------------------------------------
 
-const TUTOR_FALLBACK =
-  "The AI tutor is not configured in this deployment, so I can't generate an answer right now. " +
-  "Everything you need is in the topic content on this page — re-read the explanation and try the visualization, " +
-  "and check the quiz for this section to test yourself.";
-
-async function askTutor(args: z.infer<(typeof schemas)["askTutor"]>): Promise<{ answer: string }> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return { answer: TUTOR_FALLBACK };
+// The tutor answers from platform course content with NO API key required
+// (extractive engine in platform/tutor-engine.ts). If OPENAI_API_KEY or
+// GEMINI_API_KEY is set, an LLM may generate instead, grounded on the same
+// retrieved snippets; any LLM failure falls back to the extractive answer.
+async function llmAnswer(
+  question: string,
+  topicTitle: string | null | undefined,
+  grounded: TutorAnswer,
+): Promise<string | null> {
+  const system =
+    "You are the tutor inside Concept Atlas, an AI & ML learning platform. " +
+    "Answer ONLY from the course content supplied by the user. If the content does not cover the question, " +
+    "say so plainly instead of guessing or using outside knowledge. Structure: direct answer first, then " +
+    "step-by-step points, then one concrete example or number. Under 220 words, plain text " +
+    "(no markdown headings or tables). Be concrete and encouraging.";
+  const user =
+    (topicTitle ? `Topic: ${topicTitle}\n\n` : "") +
+    `Course content:\n${grounded.context}\n\nQuestion: ${question}`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-        temperature: 0.2,
-        max_tokens: 400,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are the tutor inside Concept Atlas, an AI & ML learning platform. " +
-              "Answer ONLY from the course content supplied by the user. If the content does not cover the question, " +
-              "say so plainly instead of guessing or using outside knowledge. Keep the answer under 160 words, " +
-              "in plain text (no markdown headings or tables). Be concrete and encouraging.",
-          },
-          {
-            role: "user",
-            content:
-              (args.topicTitle ? `Topic: ${args.topicTitle}\n\n` : "") +
-              `Course content:\n${args.context}\n\nQuestion: ${args.question}`,
-          },
-        ],
-      }),
-    });
-    if (!res.ok) {
-      console.error(`askTutor: OpenAI responded ${res.status}`);
-      return { answer: TUTOR_FALLBACK };
+    if (process.env.OPENAI_API_KEY) {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+          temperature: 0.2,
+          max_tokens: 500,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        console.error(`askTutor: OpenAI responded ${res.status}; using extractive answer`);
+        return null;
+      }
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      return data.choices?.[0]?.message?.content?.trim() || null;
     }
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const answer = data.choices?.[0]?.message?.content?.trim();
-    return { answer: answer || TUTOR_FALLBACK };
+    if (process.env.GEMINI_API_KEY) {
+      const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": process.env.GEMINI_API_KEY,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts: [{ text: user }] }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
+          }),
+        },
+      );
+      if (!res.ok) {
+        console.error(`askTutor: Gemini responded ${res.status}; using extractive answer`);
+        return null;
+      }
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = data.candidates?.[0]?.content?.parts
+        ?.map((part) => part.text ?? "")
+        .join("")
+        .trim();
+      return text || null;
+    }
+    return null;
   } catch (err) {
-    console.error("askTutor: OpenAI call failed", err instanceof Error ? err.message : err);
-    return { answer: TUTOR_FALLBACK };
+    console.error("askTutor: LLM call failed; using extractive answer", err instanceof Error ? err.message : err);
+    return null;
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function askTutor(
+  args: z.infer<(typeof schemas)["askTutor"]>,
+): Promise<{ answer: string; links: TutorAnswer["links"] }> {
+  const grounded = answerFromContent(args.question, args.topicId ?? null);
+  // Only spend an LLM call when retrieval actually found course content.
+  if (grounded.context && (process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY)) {
+    const generated = await llmAnswer(args.question, args.topicTitle, grounded);
+    if (generated) return { answer: generated, links: grounded.links };
+  }
+  return { answer: grounded.answer, links: grounded.links };
 }
 
 // ---------------------------------------------------------------------------
@@ -195,7 +242,7 @@ export async function POST(request: Request) {
   // per-user server data: 503 tells the client fetch layer to use its
   // localStorage implementation instead (see platform/api.ts).
   // askTutor is handled below without a session so the tutor still answers
-  // (or returns its honest not-configured fallback) for guests.
+  // from bundled course content (no API key needed) for guests.
   const session = authConfigured ? await auth() : null;
   const userId = session?.user?.id;
 

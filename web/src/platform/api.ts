@@ -38,15 +38,20 @@ export interface WeakTopicItem {
   score: number;
 }
 export interface WeakTopicsResponse { items: WeakTopicItem[] }
-export interface AskTutorResponse { answer: string }
+export interface AskTutorResponse {
+  answer: string;
+  links?: { id: string; title: string }[];
+}
 
 // ---------------------------------------------------------------------------
 // Local store. When the deployment has no MongoDB (server answers 503) —
 // guest mode, or Google-only sign-in with JWT sessions — learner data is
 // kept in localStorage, namespaced by the signed-in email so different
 // Google users on the same browser never see each other's progress. The
-// guest namespace is separate again. askTutor is excluded: it throws so
-// the tutor's local grounded fallback runs.
+// guest namespace is separate again. askTutor is excluded: it always goes
+// to the server (which answers from bundled course content, no API key
+// needed); if the request itself fails, the tutor's local extractive
+// engine answers instead.
 // ---------------------------------------------------------------------------
 
 const GUEST_KEY = "concept-atlas-guest-v1";
@@ -256,6 +261,6 @@ export const api = {
     call("getWeakTopics", args),
 
   askTutor: (args: {
-    question: string; context: string; topicTitle?: string;
+    question: string; context?: string; topicTitle?: string; topicId?: string | null;
   }): Promise<AskTutorResponse> => call("askTutor", args),
 };
