@@ -18,8 +18,12 @@ Current state:
   words), says plainly when a question is not covered, and keeps per-user
   history. Without an OpenAI key it returns an honest "not configured"
   fallback instead of a made-up answer.
-- **Accounts:** Google sign-in or email magic link (Resend). Progress, quiz
-  bests, tutor history, and weak topics are stored per user in MongoDB.
+- **Accounts:** real Google sign-in with **only three env vars**
+  (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`) — JWT sessions, no
+  database needed; learner data lives in localStorage namespaced by the
+  signed-in email. Optional upgrades: `MONGODB_URI` moves sessions + per-user
+  data into MongoDB, and Resend vars (with Mongo) add verified-email magic
+  links.
 - **Guest mode (deploy before keys):** with no env vars set, the app still
   deploys and runs fully — landing, all topics/quizzes/explorers, and
   progress/quiz/tutor data in the browser's localStorage. The login page
@@ -29,9 +33,10 @@ Current state:
 ## Stack
 
 - Next.js 16.5.3 (App Router) + React 19.2.5, TypeScript (strict)
-- Auth.js v5 (`next-auth` 5.0.0-beta.32) with Google + Resend providers,
-  MongoDB adapter, database sessions
-- MongoDB (`mongodb` ^6 driver) — Atlas in production
+- Auth.js v5 (`next-auth` 5.0.0-beta.32), Google provider with JWT sessions
+  by default; MongoDB adapter + database sessions + Resend magic links when
+  the optional vars are set
+- MongoDB (`mongodb` ^6 driver, optional) — Atlas in production
 - TanStack React Query 5, Zod 4 for API validation
 - Tailwind CSS 4 (PostCSS), fonts via a runtime Google Fonts stylesheet
   (Newsreader + IBM Plex Mono) so builds never fetch fonts at build time
@@ -58,44 +63,20 @@ bun run build                # production build
 
 The app builds and runs with no env vars set (MongoDB connects lazily, pages
 that read the session are `force-dynamic`): it serves guest mode, with learner
-data in localStorage. Real sign-in and per-user MongoDB data need the setup
-below — add the env vars and redeploy, no code change required.
+data in localStorage. **Google sign-in needs only `AUTH_SECRET` +
+`AUTH_GOOGLE_ID` + `AUTH_GOOGLE_SECRET`** (setup steps a+b below) — add them and
+redeploy, no code change and no database required.
 
 ## Setup
 
-You need four things: a MongoDB Atlas cluster, a Google OAuth client, a
-Resend account, and an `AUTH_SECRET`. Do them in this order; each step names
-the env var it produces. Put local values in `.env.local`, production values
-in Vercel (step e). **Never commit `.env.local` or paste real secrets into
-code, issues, or chat** — `.gitignore` already excludes `.env*` except
+For **Google sign-in you need only two things**: a Google OAuth client and an
+`AUTH_SECRET` (steps a+b). MongoDB (step c) and Resend (step d) are optional
+upgrades. Put local values in `.env.local`, production values in Vercel
+(step e). **Never commit `.env.local` or paste real secrets into code,
+issues, or chat** — `.gitignore` already excludes `.env*` except
 `.env.example`.
 
-### a) MongoDB Atlas → `MONGODB_URI`
-
-1. Create a free account at [mongodb.com/atlas](https://www.mongodb.com/atlas)
-   and create a **free (M0) cluster**.
-2. **Database Access** → add a database user with a strong password
-   (role: *Read and write to any database* is fine for this app, or scope it
-   to the `concept-atlas` database).
-3. **Network Access** → add an IP access entry. For Vercel, whose functions
-   run from changing IPs, add `0.0.0.0/0` (allow from anywhere) and rely on
-   the database user's credentials — that is the standard Vercel + Atlas
-   setup. If you later move to fixed-IP hosting, tighten this to those IPs.
-   For local-only development you can instead allow just your current IP.
-4. **Database → Connect → Drivers** → copy the connection string and put the
-   database name in the path:
-
-   ```
-   mongodb+srv://<db-user>:<db-password>@<cluster>.mongodb.net/concept-atlas?retryWrites=true&w=majority
-   ```
-
-   URL-encode any special characters in the password. This is `MONGODB_URI`.
-   Auth.js collections (`users`, `accounts`, `sessions`,
-   `verification_tokens`) and app collections (`progress`, `quiz_best`,
-   `quiz_attempts`, `tutor_history`) are created automatically on first use,
-   indexes included.
-
-### b) Google OAuth → `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`
+### a) Google OAuth → `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`
 
 1. In the [Google Cloud Console](https://console.cloud.google.com), create a
    project (or pick an existing one).
@@ -131,7 +112,53 @@ so a user who first signs up by email and later clicks "Continue with
 Google" with the same address will get an account-linking error rather than
 a silent merge. That is the safe default.
 
-### c) Resend (magic-link email) → `AUTH_RESEND_KEY`, `EMAIL_FROM`
+### b) Auth secret → `AUTH_SECRET` (that's all Google sign-in needs)
+
+Generate a secret (use a different one in production):
+
+```bash
+openssl rand -base64 32
+# or
+bunx auth secret
+```
+
+`AUTH_URL` is optional: Auth.js infers the URL on Vercel. Set it only for a
+custom domain or local dev (`http://localhost:3000`), no trailing slash.
+`NEXTAUTH_URL` is the legacy NextAuth v4 name for the same thing — Auth.js v5
+reads `AUTH_URL`; set `NEXTAUTH_URL` to the same value only if some other
+tooling asks for it.
+
+Optional tutor: set `OPENAI_API_KEY` (from
+[platform.openai.com](https://platform.openai.com) → API keys) to enable
+generated tutor answers, and `OPENAI_MODEL` to override the default
+`gpt-4o-mini`.
+
+### c) Optional upgrade: MongoDB Atlas → `MONGODB_URI`
+
+1. Create a free account at [mongodb.com/atlas](https://www.mongodb.com/atlas)
+   and create a **free (M0) cluster**.
+2. **Database Access** → add a database user with a strong password
+   (role: *Read and write to any database* is fine for this app, or scope it
+   to the `concept-atlas` database).
+3. **Network Access** → add an IP access entry. For Vercel, whose functions
+   run from changing IPs, add `0.0.0.0/0` (allow from anywhere) and rely on
+   the database user's credentials — that is the standard Vercel + Atlas
+   setup. If you later move to fixed-IP hosting, tighten this to those IPs.
+   For local-only development you can instead allow just your current IP.
+4. **Database → Connect → Drivers** → copy the connection string and put the
+   database name in the path:
+
+   ```
+   mongodb+srv://<db-user>:<db-password>@<cluster>.mongodb.net/concept-atlas?retryWrites=true&w=majority
+   ```
+
+   URL-encode any special characters in the password. This is `MONGODB_URI`.
+   Auth.js collections (`users`, `accounts`, `sessions`,
+   `verification_tokens`) and app collections (`progress`, `quiz_best`,
+   `quiz_attempts`, `tutor_history`) are created automatically on first use,
+   indexes included.
+
+### d) Optional upgrade: Resend (magic-link email) → `AUTH_RESEND_KEY`, `EMAIL_FROM`
 
 1. Create an account at [resend.com](https://resend.com).
 2. **API Keys → Create API Key** (sending access is enough). This is
@@ -148,27 +175,6 @@ a silent merge. That is the safe default.
 Magic links expire and are single-use; Auth.js stores the verification
 tokens in MongoDB.
 
-### d) Auth secret + URLs → `AUTH_SECRET`, `AUTH_URL`
-
-Generate a secret (use a different one in production):
-
-```bash
-openssl rand -base64 32
-# or
-bunx auth secret
-```
-
-Set `AUTH_URL` to the deployment's canonical URL with no trailing slash:
-`http://localhost:3000` locally, `https://YOUR-DOMAIN` in production.
-`NEXTAUTH_URL` is the legacy NextAuth v4 name for the same thing — Auth.js v5
-reads `AUTH_URL`; set `NEXTAUTH_URL` to the same value only if some other
-tooling asks for it.
-
-Optional tutor: set `OPENAI_API_KEY` (from
-[platform.openai.com](https://platform.openai.com) → API keys) to enable
-generated tutor answers, and `OPENAI_MODEL` to override the default
-`gpt-4o-mini`.
-
 ### e) Deploy to Vercel
 
 1. In [Vercel](https://vercel.com): **Add New → Project → Import**
@@ -179,35 +185,33 @@ generated tutor answers, and `OPENAI_MODEL` to override the default
    Vercel. Do not deploy the root.)
    You can deploy immediately with **no env vars**: the site comes up in
    guest mode. Then add the vars below and redeploy to enable real sign-in.
-2. Add every environment variable from `.env.example` under
+2. For Google sign-in add just the first two rows under
    **Settings → Environment Variables** (Production, and Preview if you want
    sign-in on preview deployments — previews also need their domain added to
-   the Google redirect URIs and their own `AUTH_URL`):
+   the Google redirect URIs):
 
    | Variable | Value |
    | --- | --- |
-   | `AUTH_SECRET` | fresh production secret from step (d) |
-   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | from step (b) |
-   | `AUTH_RESEND_KEY` | from step (c) |
-   | `EMAIL_FROM` | verified-domain sender from step (c) |
-   | `MONGODB_URI` | Atlas string from step (a) |
-   | `AUTH_URL` | `https://YOUR-DOMAIN` (update after first deploy) |
+   | `AUTH_SECRET` | fresh production secret from step (b) |
+   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | from step (a) |
+   | `AUTH_RESEND_KEY` | optional, from step (d) |
+   | `EMAIL_FROM` | optional, verified-domain sender from step (d) |
+   | `MONGODB_URI` | optional, Atlas string from step (c) |
+   | `AUTH_URL` | optional — Auth.js infers it on Vercel; set for custom domains |
    | `NEXTAUTH_URL` | optional, same as `AUTH_URL` |
    | `OPENAI_API_KEY` / `OPENAI_MODEL` | optional, tutor only |
 
 3. Deploy. Then, with the real production domain:
-   - set `AUTH_URL` to `https://YOUR-DOMAIN` and redeploy;
    - add `https://YOUR-DOMAIN/api/auth/callback/google` to the Google OAuth
      client's redirect URIs and `https://YOUR-DOMAIN` to its JavaScript
-     origins (step b);
+     origins (step a);
    - if you attach a custom domain later, repeat both updates for it.
 4. Test checklist:
    - [ ] Landing page loads signed out; `/dashboard` redirects to
          `/login?callbackUrl=%2Fdashboard`.
    - [ ] **Google login** completes and lands on the dashboard.
-   - [ ] **Magic link**: request one from `/login`, open the email, and
-         confirm the link signs you in (check spam; confirm `EMAIL_FROM`'s
-         domain is verified in Resend if it never arrives).
+   - [ ] **Magic link** (only if Mongo+Resend configured): request one from
+         `/login`, open the email, and confirm the link signs you in.
    - [ ] Mark a concept done, take a quiz, ask the tutor a question; sign
          out and back in — **progress, quiz best, and tutor history persist**.
    - [ ] Sign in as a **second user** (different Google account or email) and
@@ -222,9 +226,9 @@ generated tutor answers, and `OPENAI_MODEL` to override the default
 - The platform API derives the user id from the server session on every
   request and strips any client-sent `userId`/`sessionToken`; all args are
   zod-validated with length caps.
-- Middleware is only a cookie-presence gate (database sessions can't be
-  validated on the edge); protected server pages and the API re-verify the
-  session against MongoDB.
+- Middleware gates protected routes from the session cookie (JWT verified on
+  the edge in Google-only mode; database sessions are re-verified server-side
+  when MongoDB is configured).
 - Rotate `AUTH_SECRET`, the Google client secret, the Resend key, and the
   Atlas password if any of them ever leak; rotating `AUTH_SECRET` signs
   everyone out.

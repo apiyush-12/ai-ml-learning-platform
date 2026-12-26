@@ -1,9 +1,11 @@
 "use client";
 
 // Landing page + login/signup screens (production auth).
-// Sign-in is Auth.js: Google OAuth, or a verified-email magic link via
-// Resend. No passwords are collected here; an account is created on first
-// sign-in and learner data is tracked per user in MongoDB.
+// Sign-in is Auth.js: Google OAuth (works with only AUTH_SECRET +
+// AUTH_GOOGLE_ID + AUTH_GOOGLE_SECRET, JWT sessions), or — when MongoDB +
+// Resend are also configured — a verified-email magic link. No passwords
+// are collected here; learner data is per user (MongoDB when configured,
+// otherwise localStorage namespaced by the signed-in email).
 import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
 import { ALL_CONCEPTS, CONCEPT_BY_ID, MODULES, type TrackId } from "./data/concepts";
@@ -142,8 +144,8 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
           </div>
           <p className="text-sm text-[var(--dim)] mt-4 max-w-[520px]">
             {guestMode
-              ? "Guest mode is on: explore everything now — progress is saved in this browser. Real Google / verified-email sign-in activates once the deployment env vars are set."
-              : "Sign in with Google, or with a verified-email magic link — no password to create or remember. Your progress, quiz scores, tutor history and weak topics are tracked per user in MongoDB."}
+              ? "Guest mode is on: explore everything now — progress is saved in this browser. Real Google sign-in activates once AUTH_SECRET, AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set."
+              : "Sign in with Google — no password to create or remember. Your progress, quiz scores, tutor history and weak topics are tracked per user."}
           </p>
         </div>
         <LandingVisual />
@@ -236,7 +238,7 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
         <h2 className="font-display text-3xl font-semibold">Your learning, tracked per learner.</h2>
         <p className="text-[var(--dim)] leading-relaxed mt-2 max-w-[560px] mx-auto">
           Progress %, quiz bests, tutor history and weak topics are stored separately for every
-          account in MongoDB — switch users anytime from the dashboard header.
+          account — switch users anytime from the dashboard header.
         </p>
         <div className="flex flex-wrap justify-center gap-3 mt-6">
           <button type="button" onClick={onSignup}
@@ -256,12 +258,15 @@ export function LandingPage({ onLogin, onSignup, onSampleTopic, guestMode = fals
 
 /* ---------------- login / signup ---------------- */
 
-export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = false, missingAuthEnv = [], onGuest }: {
+export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = false, googleConfigured = false, emailConfigured = false, mongoConfigured = false, missingAuthEnv = [], onGuest }: {
   mode: "login" | "signup";
   callbackUrl?: string;
   onMode: (m: "login" | "signup") => void;
   onBack: () => void;
   guestMode?: boolean;
+  googleConfigured?: boolean;
+  emailConfigured?: boolean;
+  mongoConfigured?: boolean;
   missingAuthEnv?: string[];
   onGuest?: () => void;
 }) {
@@ -314,16 +319,16 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
         </h1>
         <p className="text-[var(--dim)] leading-relaxed mt-2">
           {mode === "signup"
-            ? "Your own account: progress, quiz scores, tutor history and weak topics, tracked separately in MongoDB."
+            ? "Your own account: progress, quiz scores, tutor history and weak topics, tracked separately for you."
             : "Log in to your account and continue exactly where you left off."}
         </p>
 
         {guestMode && (
           <div role="status" className="mt-5 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface2)] p-4">
-            <p className="font-semibold">Real sign-in is not configured on this deployment yet.</p>
+            <p className="font-semibold">Google sign-in is not configured on this deployment yet.</p>
             <p className="text-sm text-[var(--dim)] leading-relaxed mt-1">
-              Google sign-in and verified-email magic links activate once these
-              environment variables are set in Vercel:{" "}
+              It needs exactly three environment variables in Vercel — no
+              database required:{" "}
               <span className="font-mono2 text-[13px] text-[var(--text)]">{missingAuthEnv.join(", ")}</span>.
               Until then, explore as guest — your progress, quiz scores, tutor
               history and weak topics are saved in this browser.
@@ -350,14 +355,18 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
           ))}
         </div>
 
-        <button type="button" onClick={onGoogle} disabled={busy !== null || guestMode}
-          className="mt-5 w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] font-semibold min-h-[54px] card-hover disabled:opacity-50">
+        <button type="button" onClick={onGoogle} disabled={busy !== null || !googleConfigured}
+          className="mt-5 w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-full border-2 font-semibold min-h-[54px] card-hover disabled:opacity-50"
+          style={googleConfigured
+            ? { borderColor: "var(--stage)", background: "var(--stage)", color: "#fff" }
+            : { borderColor: "var(--border)", background: "var(--surface)" }}>
           <span aria-hidden className="font-display font-bold text-xl leading-none">
             <span className="text-[#4285f4]">G</span>
           </span>
           {busy === "google" ? "Opening Google…" : "Continue with Google"}
         </button>
 
+        {emailConfigured ? (<>
         <div className="flex items-center gap-3 my-6" aria-hidden>
           <span className="flex-1 h-px bg-[var(--border)]" />
           <span className="font-mono2 text-xs text-[var(--dim)]">or with verified email</span>
@@ -396,7 +405,7 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
                 style={{ background: "rgba(180,35,24,0.08)", color: "#b42318" }}>{error}</p>
             )}
 
-            <button type="submit" disabled={busy !== null || guestMode}
+            <button type="submit" disabled={busy !== null}
               className="mt-6 w-full px-5 py-4 rounded-full bg-[var(--stage)] text-white font-semibold text-base min-h-[56px] card-hover disabled:opacity-50">
               {busy === "email"
                 ? "Sending sign-in link…"
@@ -404,19 +413,30 @@ export function AuthScreen({ mode, callbackUrl, onMode, onBack, guestMode = fals
             </button>
           </form>
         )}
+        </>) : (
+          <p className="text-sm text-[var(--dim)] leading-relaxed mt-5 rounded-xl bg-[var(--surface2)] px-4 py-3">
+            Email magic-link sign-in is an optional upgrade — it activates when
+            MongoDB and Resend are configured on this deployment. Google
+            sign-in above needs no database.
+          </p>
+        )}
 
         <p className="text-sm text-[var(--dim)] leading-relaxed mt-5">
           {mode === "signup"
-            ? "Your account is created automatically the first time you sign in — with Google or the email link."
-            : "No account yet? Your first sign-in creates one automatically, with Google or the email link."}
+            ? "Your account is created automatically the first time you sign in with Google."
+            : "No account yet? Your first Google sign-in creates one automatically."}
         </p>
       </section>
 
       <p className="text-sm text-[var(--dim)] leading-relaxed mt-5 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-4">
         <strong className="text-[var(--text)]">How sign-in works.</strong> Google sign-in uses
-        your Google account; the email option sends a one-time magic link that verifies your
-        email address. No passwords are stored. Your progress, quiz bests, tutor history and
-        weak topics are tracked per user in MongoDB.
+        your Google account — no password is created or stored here.
+        {emailConfigured
+          ? " The email option sends a one-time magic link that verifies your email address."
+          : ""}{" "}
+        {mongoConfigured
+          ? "Your progress, quiz bests, tutor history and weak topics are tracked per user in MongoDB."
+          : "Your progress, quiz bests, tutor history and weak topics are saved in this browser under your Google account, separate from other users on this device."}
       </p>
     </div>
   );

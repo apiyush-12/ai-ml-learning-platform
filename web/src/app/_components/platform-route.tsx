@@ -8,7 +8,13 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PlatformApp } from "@/platform/App";
-import { authConfigured, missingAuthEnv } from "@/lib/env";
+import {
+  authConfigured,
+  emailAuthConfigured,
+  googleAuthConfigured,
+  missingGoogleEnv,
+  mongoConfigured,
+} from "@/lib/env";
 
 export interface PlatformUser {
   id: string;
@@ -34,8 +40,9 @@ export async function PlatformRoute({
   callbackUrl?: string;
 }) {
   // Guest mode: never call auth() without configuration (it would throw
-  // on missing AUTH_SECRET/MongoDB). The client app renders a guest user
-  // and stores learner data in localStorage.
+  // on a missing AUTH_SECRET). The client app renders a guest user and
+  // stores learner data in localStorage. Google-only mode (no MongoDB)
+  // still resolves a real session here via the JWT cookie.
   const session = authConfigured ? await auth() : null;
   const sessionUser = session?.user;
 
@@ -60,7 +67,10 @@ export async function PlatformRoute({
       initialPath={path}
       callbackUrl={callbackUrl}
       authConfigured={authConfigured}
-      missingAuthEnv={missingAuthEnv}
+      googleConfigured={googleAuthConfigured}
+      emailConfigured={emailAuthConfigured}
+      mongoConfigured={mongoConfigured}
+      missingAuthEnv={missingGoogleEnv}
     />
   );
 }

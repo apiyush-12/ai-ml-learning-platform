@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { Db, ObjectId } from "mongodb";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/mongodb";
-import { authConfigured } from "@/lib/env";
+import { authConfigured, mongoConfigured } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -191,8 +191,9 @@ function badRequest(message: string) {
 }
 
 export async function POST(request: Request) {
-  // Guest mode: no per-user server data yet. 503 tells the client fetch
-  // layer to use its localStorage implementation instead (see platform/api.ts).
+  // Without MongoDB (guest mode or Google-only sign-in) there is no
+  // per-user server data: 503 tells the client fetch layer to use its
+  // localStorage implementation instead (see platform/api.ts).
   // askTutor is handled below without a session so the tutor still answers
   // (or returns its honest not-configured fallback) for guests.
   const session = authConfigured ? await auth() : null;
@@ -219,11 +220,18 @@ export async function POST(request: Request) {
   // parse above used this action's own schema.
   const args = argsResult.data;
 
-  if (!userId && actionName !== "askTutor") {
+  if (actionName !== "askTutor" && !mongoConfigured) {
+    // No database on this deployment (guest mode, or Google-only sign-in):
+    // 503 tells the client to use localStorage, namespaced by the
+    // signed-in email when there is a session (see platform/api.ts).
     return NextResponse.json(
-      { error: authConfigured ? "Not signed in" : "Guest mode: data is stored in your browser" },
-      { status: authConfigured ? 401 : 503 },
+      { error: "No database configured: data is stored in your browser" },
+      { status: 503 },
     );
+  }
+
+  if (!userId && actionName !== "askTutor") {
+    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   try {

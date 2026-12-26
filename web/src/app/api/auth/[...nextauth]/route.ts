@@ -10,9 +10,10 @@ function notConfigured() {
   return NextResponse.json(
     {
       error:
-        "Real sign-in is not configured in this deployment yet. Set " +
+        "Google sign-in is not configured in this deployment yet. Set " +
         missingAuthEnv.join(", ") +
-        " in Vercel env vars (see README). Guest mode works without them.",
+        " in Vercel env vars (see README) — no database needed. " +
+        "Guest mode works without them.",
     },
     { status: 503 },
   );

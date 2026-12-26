@@ -8,7 +8,7 @@
 import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
-import { authConfigured, googleConfigured, resendConfigured } from "@/lib/env";
+import { authConfigured, emailAuthConfigured, googleAuthConfigured } from "@/lib/env";
 
 const PROTECTED_PREFIXES = ["/dashboard", "/ml", "/ai", "/quiz", "/how", "/topic"];
 
@@ -17,7 +17,9 @@ export const authConfig = {
     // allowDangerousEmailAccountLinking stays at its default (false): a Google
     // account is never auto-linked to an existing magic-link account just
     // because the emails match.
-    ...(googleConfigured
+    // Google needs only AUTH_SECRET + client id/secret (JWT sessions when
+    // no MongoDB adapter is configured — see src/auth.ts).
+    ...(googleAuthConfigured
       ? [
           Google({
             clientId: process.env.AUTH_GOOGLE_ID,
@@ -25,7 +27,9 @@ export const authConfig = {
           }),
         ]
       : []),
-    ...(resendConfigured
+    // Magic links store verification tokens via the adapter, so Resend is
+    // only registered when MongoDB is configured too.
+    ...(emailAuthConfigured
       ? [
           Resend({
             apiKey: process.env.AUTH_RESEND_KEY,

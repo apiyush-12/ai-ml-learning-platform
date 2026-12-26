@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { signOut } from "next-auth/react";
-import { api } from "./api";
+import { api, setLocalDataNamespace } from "./api";
 import { ALL_CONCEPTS, CONCEPT_BY_ID, MODULES, MODULE_BY_ID, type Concept, type TrackId } from "./data/concepts";
 import { BUILT_IDS, CANONICAL, CONTENT, type ConceptContent } from "./data/content";
 import { VIZ } from "./viz";
@@ -112,16 +112,23 @@ const MODULE_INTRO: Record<string, string> = {
   "AI-11": "Bias, explainability, privacy, safety and red-teaming AI systems.",
 };
 
-export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authConfigured = true, missingAuthEnv = [] }: {
+export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authConfigured = true, googleConfigured = false, emailConfigured = false, mongoConfigured = false, missingAuthEnv = [] }: {
   user: { id: string; name: string; email: string; image?: string | null } | null;
   initialPath: string;
   callbackUrl?: string;
   authConfigured?: boolean;
+  googleConfigured?: boolean;
+  emailConfigured?: boolean;
+  mongoConfigured?: boolean;
   missingAuthEnv?: string[];
 }) {
   // Guest mode (no auth env vars on the deployment): everyone is a guest
   // learner; data lives in localStorage via platform/api.ts fallback.
+  // Google-only mode (no MongoDB): real session, but learner data still
+  // lives in localStorage — namespaced by the signed-in email so users
+  // sharing a browser stay isolated. Set it before any data query runs.
   const guestMode = !authConfigured;
+  setLocalDataNamespace(sessionUser?.email);
   const user = sessionUser ?? (guestMode
     ? { id: "guest", name: "Guest", email: "Guest mode — progress saved in this browser", image: null }
     : null);
@@ -256,10 +263,17 @@ export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authC
                 aria-label={`Profile menu for ${user.name}`}
                 onClick={() => setProfileOpen((v) => !v)}
                 className="flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] min-h-[44px] card-hover">
-                <span aria-hidden className="grid place-items-center w-8 h-8 rounded-full text-white font-semibold text-sm"
-                  style={{ background: "var(--accent-ai)" }}>
-                  {user.name.trim().charAt(0).toUpperCase() || "?"}
-                </span>
+                {user.image ? (
+                  // Google profile photo from the session.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.image} alt="" width={32} height={32}
+                    className="w-8 h-8 rounded-full object-cover" referrerPolicy="no-referrer" />
+                ) : (
+                  <span aria-hidden className="grid place-items-center w-8 h-8 rounded-full text-white font-semibold text-sm"
+                    style={{ background: "var(--accent-ai)" }}>
+                    {user.name.trim().charAt(0).toUpperCase() || "?"}
+                  </span>
+                )}
                 <span className="hidden md:block font-medium max-w-[140px] truncate">{user.name}</span>
                 <span aria-hidden className="text-[var(--dim)] text-xs">▾</span>
               </button>
@@ -269,12 +283,14 @@ export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authC
                   <p className="font-semibold leading-snug">{user.name}</p>
                   <p className="text-sm text-[var(--dim)] break-all">{user.email}</p>
                   <p className="font-mono2 text-[11px] uppercase tracking-[0.12em] text-[var(--dim)] mt-2">
-                    {guestMode ? "Guest mode" : "Google / verified email account"}
+                    {guestMode ? "Guest mode" : emailConfigured ? "Google / verified email account" : "Google account"}
                   </p>
                   <p className="text-xs text-[var(--dim)] leading-relaxed mt-2">
                     {guestMode
-                      ? "Real sign-in activates once the deployment env vars are set. Until then, progress, quiz bests, tutor history and weak topics are saved in this browser only."
-                      : "Progress, quiz bests, tutor history and weak topics are tracked for this profile only."}
+                      ? "Real Google sign-in activates once AUTH_SECRET, AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET are set. Until then, progress, quiz bests, tutor history and weak topics are saved in this browser only."
+                      : mongoConfigured
+                        ? "Progress, quiz bests, tutor history and weak topics are tracked for this profile only."
+                        : "Progress, quiz bests, tutor history and weak topics are saved in this browser under your Google account, separate from other users on this device."}
                   </p>
                   <button type="button" role="menuitem" onClick={() => handleSignOut("/login")}
                     className="mt-4 w-full px-4 py-3 rounded-full border-2 font-semibold min-h-[48px] card-hover bg-[var(--surface)]"
@@ -327,6 +343,9 @@ export function PlatformApp({ user: sessionUser, initialPath, callbackUrl, authC
           <AuthScreen mode={screen.kind}
             callbackUrl={cbUrl}
             guestMode={guestMode}
+            googleConfigured={googleConfigured}
+            emailConfigured={emailConfigured}
+            mongoConfigured={mongoConfigured}
             missingAuthEnv={missingAuthEnv}
             onGuest={() => navigatePath(cbUrl ?? "/dashboard")}
             onMode={(m) => navigatePath(authPath(m))}

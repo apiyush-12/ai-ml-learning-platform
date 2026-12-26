@@ -41,13 +41,51 @@ export interface WeakTopicsResponse { items: WeakTopicItem[] }
 export interface AskTutorResponse { answer: string }
 
 // ---------------------------------------------------------------------------
-// Guest-mode local store. When real auth is not configured on the deployment
-// (server answers 503) or there is no session (401), learner data is kept in
-// localStorage so the platform is fully usable before any env vars are set.
-// askTutor is excluded: it throws so the tutor's local grounded fallback runs.
+// Local store. When the deployment has no MongoDB (server answers 503) —
+// guest mode, or Google-only sign-in with JWT sessions — learner data is
+// kept in localStorage, namespaced by the signed-in email so different
+// Google users on the same browser never see each other's progress. The
+// guest namespace is separate again. askTutor is excluded: it throws so
+// the tutor's local grounded fallback runs.
 // ---------------------------------------------------------------------------
 
-const LOCAL_KEY = "concept-atlas-guest-v1";
+const GUEST_KEY = "concept-atlas-guest-v1";
+
+let localNamespaceEmail: string | null = null;
+let namespaceResolved = false;
+
+/** Called by the app shell with the server session's email (null = guest). */
+export function setLocalDataNamespace(email: string | null | undefined) {
+  localNamespaceEmail = email?.trim().toLowerCase() || null;
+  namespaceResolved = true;
+}
+
+function localKey(): string {
+  return localNamespaceEmail
+    ? `concept-atlas-user-v1:${encodeURIComponent(localNamespaceEmail)}`
+    : GUEST_KEY;
+}
+
+/**
+ * Fallback discovery if the shell never set the namespace: ask the Auth.js
+ * session endpoint who is signed in. Guest mode answers 503 -> guest key.
+ */
+async function resolveNamespaceFromSession(): Promise<void> {
+  if (namespaceResolved) return;
+  namespaceResolved = true;
+  try {
+    const res = await fetch("/api/auth/session");
+    if (!res.ok) return;
+    const data: unknown = await res.json().catch(() => null);
+    const email =
+      data && typeof data === "object" && "user" in data &&
+      data.user && typeof data.user === "object" && "email" in data.user &&
+      typeof data.user.email === "string"
+        ? data.user.email
+        : null;
+    if (email) localNamespaceEmail = email.trim().toLowerCase() || null;
+  } catch { /* offline / guest: keep guest namespace */ }
+}
 
 interface LocalStore {
   doneIds: string[];
@@ -58,14 +96,14 @@ interface LocalStore {
 
 function loadLocal(): LocalStore {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY);
+    const raw = localStorage.getItem(localKey());
     if (raw) return { doneIds: [], quizBest: [], tutorHistory: [], attempts: [], ...JSON.parse(raw) };
   } catch { /* storage unavailable */ }
   return { doneIds: [], quizBest: [], tutorHistory: [], attempts: [] };
 }
 
 function saveLocal(store: LocalStore) {
-  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(store)); } catch { /* ignore */ }
+  try { localStorage.setItem(localKey(), JSON.stringify(store)); } catch { /* ignore */ }
 }
 
 function localCall<T>(action: string, args: Record<string, unknown>): T {
@@ -160,12 +198,16 @@ async function call<T>(action: string, args: Record<string, unknown>): Promise<T
       body: JSON.stringify({ action, args: rest }),
     });
   } catch (err) {
-    if (action !== "askTutor") return localCall<T>(action, rest);
+    if (action !== "askTutor") {
+      await resolveNamespaceFromSession();
+      return localCall<T>(action, rest);
+    }
     throw err;
   }
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     if ((res.status === 401 || res.status === 503) && action !== "askTutor") {
+      await resolveNamespaceFromSession();
       return localCall<T>(action, rest);
     }
     const message =
