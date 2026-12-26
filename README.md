@@ -72,6 +72,10 @@ Latest batch (batch 25) built foundations from the frozen map — ML: What is Ma
 
 Content and visualizations are organized **by build batch** (`content.ts` … `content25.ts`, `viz.tsx` … `viz25.tsx`): each batch added 10 concepts (5 ML + 5 AI) with their content and visualizations together.
 
+## Deploying on Vercel
+
+Deploy the production Next.js app in **[`web/`](web/README.md)** — set the Vercel project's **Root Directory to `web`** (do not deploy the repository root; it is the hosted-runtime export and its `@hatch/space-sdk` local dependency will fail `bun install` on Vercel). The `web/` app builds and runs with no environment variables in guest mode (progress in localStorage); adding `AUTH_SECRET`, `MONGODB_URI`, Google OAuth, and Resend env vars enables real Google sign-in, verified-email magic links, and per-user MongoDB data. See [`web/README.md`](web/README.md) for full setup.
+
 ## Running locally
 
 > **Honest note on the runtime:** this project was built for a hosted TypeScript runtime (a "space") that provides the `@hatch/space-sdk` package, the SQLite database binding, and model inference for the AI tutor. The source is complete and readable as-is, but it does **not** run standalone with a plain `bun install && bun run build` until those hosted pieces are replaced:
@@ -102,7 +106,7 @@ Environment variables: none are required by the app code itself in the hosted ru
 
 - [ ] Finish the remaining 130 mapped concepts (56 ML + 74 AI, continuing the 10-per-batch cadence) to reach full 628/628 interactive coverage — the concept map is frozen at 628, so no new concepts will be added
 - [x] Landing page + login/signup with per-user progress tracking (hosted prototype auth: local profiles, hashed passwords, server sessions — see honest note above)
-- [ ] Production deployment (Next.js standalone build with MongoDB Atlas/PostgreSQL and real Google OAuth + email verification replacing the prototype auth)
+- [x] Production Next.js app in `web/` (Vercel-deployable, guest mode with no env vars; Auth.js Google OAuth + Resend verified email + MongoDB per-user data when env vars are configured — live key setup/testing pending)
 - [ ] More How Things Work explorers and deeper playgrounds
 
 ## References & inspiration
