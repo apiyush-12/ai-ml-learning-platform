@@ -129,14 +129,156 @@ function ensureIndexes(db: Db): Promise<void> {
 // ---------------------------------------------------------------------------
 
 // The tutor answers from platform course content with NO API key required
-// (extractive engine in platform/tutor-engine.ts). If OPENAI_API_KEY or
-// GEMINI_API_KEY is set, an LLM may generate instead, grounded on the same
-// retrieved snippets; any LLM failure falls back to the extractive answer.
-type LlmResult = { text: string; source: "gemini" | "openai"; model: string };
+// (extractive engine in platform/tutor-engine.ts). If GEMINI_API_KEY and/or
+// OPENAI_API_KEY is set, an LLM may generate instead, grounded on the same
+// retrieved snippets.
+//
+// Multi-model routing: candidates are tried in order and the request
+// re-routes to the next model whenever one fails or hits its limit —
+// HTTP 429 (rate limit / quota), 404 (model retired), 400 (model-related),
+// 5xx, network error, per-attempt timeout, or an empty/blocked response.
+// On 401/403 the key itself is bad, so remaining models of that provider
+// are skipped (same key would fail again) and routing moves to the next
+// provider. If every candidate fails, the extractive answer is used, so
+// the tutor never breaks. Attempts are capped to bound worst-case latency.
+//
+// Order: the full Gemini chain first, then the full OpenAI chain (Gemini's
+// free tier is the primary; OpenAI is the paid safety net). Override the
+// whole chain with TUTOR_MODELS, e.g.
+//   TUTOR_MODELS=gemini:gemini-2.5-flash,openai:gpt-4o-mini,gemini:gemini-2.5-flash-lite
+type Provider = "gemini" | "openai";
+type LlmResult = { text: string; source: Provider; model: string };
+interface Candidate { provider: Provider; model: string; key: string }
+
+const MAX_ATTEMPTS = 8;
+const ATTEMPT_TIMEOUT_MS = 12_000;
 
 function envKey(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value ? value : undefined;
+}
+
+function dedupe(models: string[]): string[] {
+  return [...new Set(models)];
+}
+
+function tutorCandidates(): Candidate[] {
+  const keys: Record<Provider, string | undefined> = {
+    gemini: envKey("GEMINI_API_KEY"),
+    openai: envKey("OPENAI_API_KEY"),
+  };
+  const override = envKey("TUTOR_MODELS");
+  if (override) {
+    const parsed: Candidate[] = [];
+    for (const entry of override.split(",")) {
+      const [provider, ...rest] = entry.trim().split(":");
+      const model = rest.join(":").trim();
+      if ((provider === "gemini" || provider === "openai") && model && keys[provider]) {
+        parsed.push({ provider, model, key: keys[provider] });
+      }
+    }
+    if (parsed.length > 0) return parsed.slice(0, MAX_ATTEMPTS);
+    console.error("askTutor: TUTOR_MODELS set but no usable entries (check provider names and API keys); using defaults");
+  }
+  const candidates: Candidate[] = [];
+  if (keys.gemini) {
+    const configured = envKey("GEMINI_MODEL");
+    const models = dedupe([
+      ...(configured ? [configured] : []),
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-flash-latest",
+      "gemini-2.0-flash",
+      "gemini-2.0-flash-lite",
+    ]);
+    for (const model of models) candidates.push({ provider: "gemini", model, key: keys.gemini });
+  }
+  if (keys.openai) {
+    const configured = envKey("OPENAI_MODEL");
+    const models = dedupe([
+      ...(configured ? [configured] : []),
+      "gpt-4o-mini",
+      "gpt-4.1-mini",
+      "gpt-4o",
+    ]);
+    for (const model of models) candidates.push({ provider: "openai", model, key: keys.openai });
+  }
+  return candidates.slice(0, MAX_ATTEMPTS);
+}
+
+type AttemptOutcome =
+  | { ok: true; text: string }
+  | { ok: false; status?: number; skipProvider: boolean };
+
+async function attemptModel(
+  candidate: Candidate,
+  system: string,
+  user: string,
+): Promise<AttemptOutcome> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+  try {
+    const res =
+      candidate.provider === "gemini"
+        ? await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${candidate.model}:generateContent`,
+            {
+              method: "POST",
+              signal: controller.signal,
+              headers: { "Content-Type": "application/json", "x-goog-api-key": candidate.key },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: system }] },
+                contents: [{ role: "user", parts: [{ text: user }] }],
+                generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
+              }),
+            },
+          )
+        : await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${candidate.key}`,
+            },
+            body: JSON.stringify({
+              model: candidate.model,
+              temperature: 0.2,
+              max_tokens: 500,
+              messages: [
+                { role: "system", content: system },
+                { role: "user", content: user },
+              ],
+            }),
+          });
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => "")).slice(0, 300);
+      console.error(
+        `askTutor: ${candidate.provider}/${candidate.model} responded ${res.status}: ${detail}`,
+      );
+      // 401/403 = bad/revoked key: every model of this provider would fail.
+      return { ok: false, status: res.status, skipProvider: res.status === 401 || res.status === 403 };
+    }
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text =
+      candidate.provider === "gemini"
+        ? data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim()
+        : data.choices?.[0]?.message?.content?.trim();
+    if (text) return { ok: true, text };
+    console.error(`askTutor: ${candidate.provider}/${candidate.model} returned empty/blocked response`);
+    return { ok: false, skipProvider: false };
+  } catch (err) {
+    // Network error or per-attempt timeout: re-route to the next model.
+    console.error(
+      `askTutor: ${candidate.provider}/${candidate.model} failed:`,
+      err instanceof Error ? err.message : err,
+    );
+    return { ok: false, skipProvider: false };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function llmAnswer(
@@ -154,89 +296,15 @@ async function llmAnswer(
     (topicTitle ? `Topic: ${topicTitle}\n\n` : "") +
     `Course content:\n${grounded.context}\n\nQuestion: ${question}`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30_000);
-  try {
-    const openaiKey = envKey("OPENAI_API_KEY");
-    if (openaiKey) {
-      const model = envKey("OPENAI_MODEL") || "gpt-4o-mini";
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${openaiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          max_tokens: 500,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: user },
-          ],
-        }),
-      });
-      if (!res.ok) {
-        const detail = (await res.text().catch(() => "")).slice(0, 300);
-        console.error(`askTutor: OpenAI ${model} responded ${res.status}: ${detail}; using extractive answer`);
-        return null;
-      }
-      const data = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const text = data.choices?.[0]?.message?.content?.trim();
-      return text ? { text, source: "openai", model } : null;
-    }
-    const geminiKey = envKey("GEMINI_API_KEY");
-    if (geminiKey) {
-      // Model names retire over time; try current defaults in order.
-      const configured = envKey("GEMINI_MODEL");
-      const models = configured
-        ? [configured]
-        : ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash"];
-      for (const model of models) {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          {
-            method: "POST",
-            signal: controller.signal,
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": geminiKey,
-            },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: system }] },
-              contents: [{ role: "user", parts: [{ text: user }] }],
-              generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
-            }),
-          },
-        );
-        if (!res.ok) {
-          const detail = (await res.text().catch(() => "")).slice(0, 300);
-          console.error(`askTutor: Gemini ${model} responded ${res.status}: ${detail}`);
-          continue;
-        }
-        const data = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const text = data.candidates?.[0]?.content?.parts
-          ?.map((part) => part.text ?? "")
-          .join("")
-          .trim();
-        if (text) return { text, source: "gemini", model };
-        console.error(`askTutor: Gemini ${model} returned no text`);
-      }
-      console.error("askTutor: all Gemini models failed; using extractive answer");
-      return null;
-    }
-    return null;
-  } catch (err) {
-    console.error("askTutor: LLM call failed; using extractive answer", err instanceof Error ? err.message : err);
-    return null;
-  } finally {
-    clearTimeout(timeout);
+  const deadProviders = new Set<Provider>();
+  for (const candidate of tutorCandidates()) {
+    if (deadProviders.has(candidate.provider)) continue;
+    const outcome = await attemptModel(candidate, system, user);
+    if (outcome.ok) return { text: outcome.text, source: candidate.provider, model: candidate.model };
+    if (outcome.skipProvider) deadProviders.add(candidate.provider);
   }
+  console.error("askTutor: all tutor models failed; using extractive answer");
+  return null;
 }
 
 async function askTutor(

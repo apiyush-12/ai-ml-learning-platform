@@ -130,11 +130,18 @@ tooling asks for it.
 
 The AI tutor answers from the platform's own course content with **no API
 key required** (extractive engine over the bundled topics). Optionally set
-`OPENAI_API_KEY` (from [platform.openai.com](https://platform.openai.com) →
-API keys) or `GEMINI_API_KEY` to have an LLM generate the answer instead,
-grounded on the same retrieved content, with automatic fallback to the
-extractive answer on any error. `OPENAI_MODEL` / `GEMINI_MODEL` override
-the defaults (`gpt-4o-mini` / `gemini-2.0-flash`).
+`GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com/apikey))
+and/or `OPENAI_API_KEY` (from [platform.openai.com](https://platform.openai.com) →
+API keys) to have an LLM generate the answer instead, grounded on the same
+retrieved content. **Multi-model routing:** candidates are tried in order —
+Gemini chain (`gemini-2.5-flash` → `gemini-2.5-flash-lite` →
+`gemini-flash-latest` → `gemini-2.0-flash` → `gemini-2.0-flash-lite`), then
+OpenAI chain (`gpt-4o-mini` → `gpt-4.1-mini` → `gpt-4o`) — re-routing to the
+next model on rate limit/quota (429), retired model (404), 5xx, timeout, or
+empty response; a bad key (401/403) skips that provider. If every model
+fails, the extractive answer is used. `GEMINI_MODEL` / `OPENAI_MODEL` set the
+preferred first model per provider; `TUTOR_MODELS` overrides the whole chain
+(e.g. `gemini:gemini-2.5-flash,openai:gpt-4o-mini`).
 
 ### c) Optional upgrade: MongoDB Atlas → `MONGODB_URI`
 
